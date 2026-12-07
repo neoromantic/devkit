@@ -153,4 +153,4 @@ A repo-wide test cleanup, one subsystem at a time. Hand this section to whoever 
 - `bun test --changed=main` runs only the test files that import a file changed since `main`: a
   quick local pass before the full suite. CI runs the full suite.
 - Checks are read-only. Lint, the format check and dependency checks report drift and never fix
-  it in CI or hooks. `bun run format` is the one command that rewrites files.
+  it in CI or hooks. `bun fmt` is the one command that rewrites files.

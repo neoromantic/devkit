@@ -8,36 +8,36 @@ secret and privacy scanning, a Renovate preset, community files and the shared b
 `AGENTS.md`. Repos stay independent: each one gets a thin stub or a synced file, never a
 dependency on a local checkout.
 
-JavaScript and TypeScript repos share one code style: [oxfmt](https://oxc.rs/docs/guide/usage/formatter)
-with its defaults, and [oxlint](https://oxc.rs/docs/guide/usage/linter) with the
-[landmines](https://github.com/interfere-inc/landmines) rules. devkit owns both configs; a repo
+JavaScript and TypeScript repos share one code style: [`bun fmt`](https://bun.com/docs/format)
+at 100 columns, and [oxlint](https://oxc.rs/docs/guide/usage/linter) with the
+[landmines](https://github.com/interfere-inc/landmines) rules. devkit owns the lint config; a repo
 keeps only its own exceptions. See [the lint and format standard](docs/standards/lint-format.md).
 Python and Go repos keep their native tools.
 
 ## What's inside
 
-| Path                              | What it is                                                                                                                                                                                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `.github/workflows/ci-bun.yml`    | Reusable CI for Bun: install, `check` (or `lint` + `typecheck`), `build`, `test`, `test:e2e`; Node from `.node-version`, else 22.18+                                                                                                             |
-| `.github/workflows/ci-python.yml` | Reusable CI for Python with uv: `uv sync`, `ruff check`, `pytest`                                                                                                                                                                                |
-| `.github/workflows/hygiene.yml`   | Reusable checks: actionlint, zizmor, gitleaks, privacy scan of added lines                                                                                                                                                                       |
-| `.github/workflows/self.yml`      | devkit's own CI, which runs the workflows above on devkit itself                                                                                                                                                                                 |
-| `lefthook/lefthook.yml`           | Shared hooks: gitleaks, the privacy scan, and oxfmt and oxlint on staged files in repos on the shared standard; Knip before a push                                                                                                               |
-| `lefthook/private.yml`            | Hooks for private repos: gitleaks and the oxfmt and oxlint check, without the privacy scan, and Knip before a push; pre-commit never reads paths in `.devkit-exclude`                                                                            |
-| `scripts/init.ts`                 | `devkit init`: sets up the repo you are in, including Knip, oxfmt and oxlint for Bun                                                                                                                                                             |
-| `scripts/oxc-staged.ts`           | The pre-commit check: oxfmt and oxlint on staged files, from each package that has the shared config                                                                                                                                             |
-| `scripts/knip-push.ts`            | The pre-push check: the repo's own `bun run check:knip`, when the root `package.json` has that script                                                                                                                                            |
-| `scripts/gitleaks-staged.ts`      | gitleaks on staged changes, outside the paths listed in `.devkit-exclude`                                                                                                                                                                        |
-| `scripts/privacy-scan.ts`         | Finds phone numbers, home paths and your private markers; prints only `path:line`                                                                                                                                                                |
-| `scripts/sync.ts`                 | Renders managed files and the AGENTS block into every repo; `--write` opens PRs                                                                                                                                                                  |
-| `scripts/repo-settings.ts`        | Diffs GitHub repo settings (description, topics, wiki, secret scanning, private vulnerability reporting, the `main` ruleset…) against `repos.yml`; `--apply` fixes them                                                                          |
-| `scripts/status.ts`               | On-demand default-branch SHA, checks for that SHA and latest published stable release                                                                                                                                                            |
-| `repos.yml`                       | The repos devkit manages, their profile, description, topics and settings                                                                                                                                                                        |
-| `agents/AGENTS.shared.md`         | The shared block for each repo's `AGENTS.md`                                                                                                                                                                                                     |
-| `templates/`                      | Managed files: CI stubs, `renovate.json`, `SECURITY.md`, `CONTRIBUTING.md`, PR template, `.gitleaks.toml`, `.github/zizmor.yml`, `lefthook.yml` (public and private), `.oxfmtrc.jsonc`, `.oxlintrc.devkit.jsonc`, `.oxlintrc.devkit.react.jsonc` |
-| `templates/telemetry/`            | Single-file usage telemetry clients for TypeScript, Go and Python, with no dependencies                                                                                                                                                          |
-| `renovate/`                       | Renovate presets: `default` and `maintenance` (no majors)                                                                                                                                                                                        |
-| `docs/standards/`                 | README, docs, product content, paid readiness, delivery, Homebrew, agent-instruction, security, usage telemetry, code patterns, testing, CI speed, and lint and format standards                                                                 |
+| Path                              | What it is                                                                                                                                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.github/workflows/ci-bun.yml`    | Reusable CI for Bun: install, `check` (or `lint` + `typecheck`), `build`, `test`, `test:e2e`; Node from `.node-version`, else 22.18+                                                                                           |
+| `.github/workflows/ci-python.yml` | Reusable CI for Python with uv: `uv sync`, `ruff check`, `pytest`                                                                                                                                                              |
+| `.github/workflows/hygiene.yml`   | Reusable checks: actionlint, zizmor, gitleaks, privacy scan of added lines                                                                                                                                                     |
+| `.github/workflows/self.yml`      | devkit's own CI, which runs the workflows above on devkit itself                                                                                                                                                               |
+| `lefthook/lefthook.yml`           | Shared hooks: gitleaks, the privacy scan, and `bun fmt` and oxlint on staged files in repos on the shared standard; Knip before a push                                                                                         |
+| `lefthook/private.yml`            | Hooks for private repos: gitleaks and the `bun fmt` and oxlint check, without the privacy scan, and Knip before a push; pre-commit never reads paths in `.devkit-exclude`                                                      |
+| `scripts/init.ts`                 | `devkit init`: sets up the repo you are in, including Knip, `bun fmt` and oxlint for Bun                                                                                                                                       |
+| `scripts/oxc-staged.ts`           | The pre-commit check: `bun fmt` and oxlint on staged files, from each package on the shared standard                                                                                                                           |
+| `scripts/knip-push.ts`            | The pre-push check: the repo's own `bun run check:knip`, when the root `package.json` has that script                                                                                                                          |
+| `scripts/gitleaks-staged.ts`      | gitleaks on staged changes, outside the paths listed in `.devkit-exclude`                                                                                                                                                      |
+| `scripts/privacy-scan.ts`         | Finds phone numbers, home paths and your private markers; prints only `path:line`                                                                                                                                              |
+| `scripts/sync.ts`                 | Renders managed files and the AGENTS block into every repo; `--write` opens PRs                                                                                                                                                |
+| `scripts/repo-settings.ts`        | Diffs GitHub repo settings (description, topics, wiki, secret scanning, private vulnerability reporting, the `main` ruleset…) against `repos.yml`; `--apply` fixes them                                                        |
+| `scripts/status.ts`               | On-demand default-branch SHA, checks for that SHA and latest published stable release                                                                                                                                          |
+| `repos.yml`                       | The repos devkit manages, their profile, description, topics and settings                                                                                                                                                      |
+| `agents/AGENTS.shared.md`         | The shared block for each repo's `AGENTS.md`                                                                                                                                                                                   |
+| `templates/`                      | Managed files: CI stubs, `renovate.json`, `SECURITY.md`, `CONTRIBUTING.md`, PR template, `.gitleaks.toml`, `.github/zizmor.yml`, `lefthook.yml` (public and private), `.oxlintrc.devkit.jsonc`, `.oxlintrc.devkit.react.jsonc` |
+| `templates/telemetry/`            | Single-file usage telemetry clients for TypeScript, Go and Python, with no dependencies                                                                                                                                        |
+| `renovate/`                       | Renovate presets: `default` and `maintenance` (no majors)                                                                                                                                                                      |
+| `docs/standards/`                 | README, docs, product content, paid readiness, delivery, Homebrew, agent-instruction, security, usage telemetry, code patterns, testing, CI speed, and lint and format standards                                               |
 
 ## Use it in a repo
 
@@ -61,16 +61,17 @@ package (`bun add -d github:neoromantic/devkit#v1`, then `bunx devkit init`).
 - for Bun: `knip` pinned as a devDependency (the version devkit tests with), a `knip.json`
   baseline, a `check:knip` script, and `check` running it, so `ci-bun` runs Knip through
   `check`;
-- for Bun: the [lint and format standard](docs/standards/lint-format.md): `oxlint`, `oxfmt` and
-  `@interfere/landmines` pinned, the `format`, `format:check` and `lint` scripts, `check` running
-  the format check and lint first, and a `.oxlintrc.json` that extends the managed
+- for Bun: the [lint and format standard](docs/standards/lint-format.md): `oxlint` and
+  `@interfere/landmines` pinned, the `lint` script, `check` running `bun fmt --check` and lint
+  first, `[fmt]` with `printWidth = 100` in `bunfig.toml`, `packageManager` set to the running
+  Bun when the repo pins none, and a `.oxlintrc.json` that extends the managed
   `.oxlintrc.devkit.jsonc`. Then `bun install` updates `bun.lock` for
   `bun install --frozen-lockfile`;
 - for Bun: a `test` script that runs `bun test --parallel`, so tests run in parallel workers
   from the start (see [the testing standard](docs/standards/testing.md#parallel-by-default)).
   `bun test` fails while the repo has no test file.
 
-After `init`, run `bun run format` once and commit the result on its own, then fix what
+After `init`, run `bun fmt` once and commit the result on its own, then fix what
 `bun run lint` reports.
 
 A Python repository that already calls the shared Python workflow can omit `pyproject.toml`.
@@ -83,18 +84,18 @@ workspace of internal packages, can drop `include` to run Knip's full default se
 
 `init` keeps what the repo already has:
 
-| Already there                                                      | What `init` does                                                                         |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| A file without the `managed by devkit` mark                        | Keeps it (`--adopt` replaces it)                                                         |
-| A CI workflow (`ci`, `test`, `build`… or one that runs checks)     | Adds no `ci.yml` and prints the job to add                                               |
-| Husky, pre-commit, simple-git-hooks or another lefthook file       | Adds no `lefthook.yml`                                                                   |
-| Renovate config in another place, `.github/SECURITY.md`…           | Adds no second copy                                                                      |
-| `check`, `lint`, `typecheck` scripts                               | `check` keeps them, runs `format:check` and an oxlint `lint` first and `check:knip` last |
-| `lint` or `format` with another tool (Biome, ESLint, Prettier)     | Keeps the script, leaves it out of `check` and says what to switch                       |
-| A `test` script                                                    | Keeps it; one that runs `bun test` without `--parallel` gets a note                      |
-| `knip`, `oxlint`, `oxfmt` in dependencies, a Knip or oxlint config | Keeps the versions and the config                                                        |
-| `AGENTS.md`                                                        | Adds the shared block and keeps the rest                                                 |
-| `CLAUDE.md` with rules, no `AGENTS.md` (as `bun init` writes)      | Moves the rules to `AGENTS.md` `## Project`; `CLAUDE.md` becomes `@AGENTS.md`            |
+| Already there                                                                       | What `init` does                                                                            |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| A file without the `managed by devkit` mark                                         | Keeps it (`--adopt` replaces it)                                                            |
+| A CI workflow (`ci`, `test`, `build`… or one that runs checks)                      | Adds no `ci.yml` and prints the job to add                                                  |
+| Husky, pre-commit, simple-git-hooks or another lefthook file                        | Adds no `lefthook.yml`                                                                      |
+| Renovate config in another place, `.github/SECURITY.md`…                            | Adds no second copy                                                                         |
+| `check`, `lint`, `typecheck` scripts                                                | `check` keeps them, runs `bun fmt --check` and an oxlint `lint` first and `check:knip` last |
+| `lint` with another tool (Biome, ESLint), a `format` script                         | Keeps the script, leaves it out of `check` and says what to switch or remove                |
+| A `test` script                                                                     | Keeps it; one that runs `bun test` without `--parallel` gets a note                         |
+| `knip`, `oxlint` in dependencies, a Knip or oxlint config, `[fmt]` in `bunfig.toml` | Keeps the versions and the config                                                           |
+| `AGENTS.md`                                                                         | Adds the shared block and keeps the rest                                                    |
+| `CLAUDE.md` with rules, no `AGENTS.md` (as `bun init` writes)                       | Moves the rules to `AGENTS.md` `## Project`; `CLAUDE.md` becomes `@AGENTS.md`               |
 
 A Bun package with `bin` gets `pack: true` on its `ci-bun` job, so CI smoke-tests the packed
 CLI. `sync` adds it the same way, from the repo's own `package.json`. Libraries without `bin`
@@ -193,9 +194,9 @@ requests, other versions and platforms after merge, on a schedule or on request.
 
 Install [lefthook](https://lefthook.dev) and [gitleaks](https://github.com/gitleaks/gitleaks)
 (`brew install lefthook gitleaks`), plus [Bun](https://bun.sh) for the privacy scan and the
-oxfmt and oxlint check of staged files. That check runs only from folders with the managed
-`.oxfmtrc.jsonc` or `.oxlintrc.devkit.jsonc`, with the tools installed there; it does nothing
-in other repos. Then add
+`bun fmt` and oxlint check of staged files. That check runs only from folders whose
+`bunfig.toml` has a `[fmt]` section or that hold the managed `.oxlintrc.devkit.jsonc`, with
+oxlint installed there; it does nothing in other repos. Then add
 the remote to the repo's `lefthook.yml` (the managed `templates/lefthook.yml` is exactly this):
 
 ```yaml
@@ -214,10 +215,10 @@ Before a push, the hooks run `bun run check:knip` when the root `package.json` h
 the hook run `lefthook install` once to add it.
 
 Private repos select `lefthook/private.yml` (the managed `templates/lefthook.private.yml`):
-gitleaks on staged changes and the oxfmt and oxlint check, without the public privacy scan.
+gitleaks on staged changes and the `bun fmt` and oxlint check, without the public privacy scan.
 Paths that must never be read go in `.devkit-exclude` at the repo root, one git pathspec per
 line, `#` for comments. Both hooks drop them before any tool sees a file: gitleaks scans a
-temporary index without them, and the oxfmt and oxlint check never receives them. A scanner
+temporary index without them, and the `bun fmt` and oxlint check never receives them. A scanner
 allowlist would only suppress findings. The pre-push Knip check runs the repo's own
 `check:knip`, which reads what the repo's Knip config reads; `.devkit-exclude` does not apply.
 Repos without Bun keep `lefthook/secrets.yml`. Remote
@@ -356,8 +357,8 @@ Paid offers also follow [paid readiness](docs/standards/paid-readiness.md).
 
 ```sh
 bun install
-bun run format  # oxfmt
-bun run check   # oxfmt --check, oxlint, tsc --noEmit, then Knip
+bun fmt         # format in place
+bun run check   # bun fmt --check, oxlint, tsc --noEmit, then Knip
 bun run test    # bun test --parallel, offline
 bun run test:integration  # the Go telemetry client against the Go toolchain
 actionlint && uvx zizmor --offline .

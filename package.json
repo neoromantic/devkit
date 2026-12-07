@@ -24,10 +24,8 @@
   ],
   "type": "module",
   "scripts": {
-    "check": "bun run format:check && bun run lint && tsc --noEmit && bun run check:knip",
+    "check": "bun fmt --check && bun run lint && tsc --noEmit && bun run check:knip",
     "check:knip": "knip",
-    "format": "oxfmt",
-    "format:check": "oxfmt --check",
     "lint": "oxlint --deny-warnings",
     "test": "bun test --parallel --path-ignore-patterns='**/*.integration.test.ts'",
     "test:integration": "bun test .integration.test.ts",
@@ -40,9 +38,8 @@
     "@interfere/landmines": "0.1.0",
     "@types/bun": "1.4.3",
     "knip": "6.45.1",
-    "oxfmt": "0.79.0",
     "oxlint": "1.94.0",
     "typescript": "7.0.2"
   },
-  "packageManager": "bun@1.4.2"
+  "packageManager": "bun@1.4.5"
 }

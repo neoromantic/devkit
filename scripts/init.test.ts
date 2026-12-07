@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  FMT_CONFIG,
   init,
   INIT_FILES,
   KNIP_CONFIG,
@@ -117,13 +118,13 @@ describe("init: fresh Bun project", () => {
         "create .github/workflows/ci.yml",
         "create CONTRIBUTING.md",
         "create .github/PULL_REQUEST_TEMPLATE.md",
-        "create .oxfmtrc.jsonc",
         "create .oxlintrc.devkit.jsonc",
         "create AGENTS.md",
         "create CLAUDE.md",
         "update package.json",
         "create knip.json",
         "create .oxlintrc.json",
+        "create bunfig.toml",
       ]);
       expect(actions(dry)).toEqual([...actions(run), "create bun.lock"]);
       expect(run.notes.join("\n")).toContain("Run `bun install`");
@@ -132,16 +133,16 @@ describe("init: fresh Bun project", () => {
       expect(pkg.devDependencies).toEqual(TOOLS);
       expect(Object.keys(pkg.devDependencies)).toEqual(Object.keys(TOOLS).sort());
       expect(pkg.scripts).toEqual({
-        format: "oxfmt",
-        "format:check": "oxfmt --check",
         lint: "oxlint --deny-warnings",
         "check:knip": "knip",
-        check: "bun run format:check && bun run lint && bun run check:knip",
+        check: "bun fmt --check && bun run lint && bun run check:knip",
         test: "bun test --parallel",
       });
       expect(await Bun.file(join(dir, "knip.json")).text()).toBe(KNIP_CONFIG);
       expect(await Bun.file(join(dir, ".oxlintrc.json")).text()).toBe(OXLINT_CONFIG);
-      expect(run.notes.join("\n")).toContain("Run `bun run format` once");
+      expect(await Bun.file(join(dir, "bunfig.toml")).text()).toBe(FMT_CONFIG);
+      expect(pkg.packageManager).toBe(`bun@${Bun.version}`);
+      expect(run.notes.join("\n")).toContain("Run `bun fmt` once");
       const ci = await Bun.file(join(dir, ".github/workflows/ci.yml")).text();
       expect(ci).toBe(
         render(
@@ -195,7 +196,7 @@ describe("init: fresh Bun project", () => {
         ),
       ).toBe(true);
       expect((await Bun.file(join(dir, "package.json")).json()).scripts.check).toBe(
-        "bun run format:check && bun run lint && bun run typecheck && bun run check:knip",
+        "bun fmt --check && bun run lint && bun run typecheck && bun run check:knip",
       );
       await fakeLock(dir);
       expect((await init({ dir, dryRun: true })).changes.every((c) => c.action === "ok")).toBe(
@@ -340,10 +341,8 @@ describe("init: existing project", () => {
       expect(out.devDependencies).toEqual({ ...pkg.devDependencies, ...oxc });
       expect(out.scripts).toEqual({
         ...pkg.scripts,
-        format: "oxfmt",
-        "format:check": "oxfmt --check",
         "check:knip": "knip",
-        check: "bun run format:check && bun run lint && bun run typecheck && bun run check:knip",
+        check: "bun fmt --check && bun run lint && bun run typecheck && bun run check:knip",
       });
       await writeJson(join(dir, "bun.lock"), {
         workspaces: { "": { devDependencies: out.devDependencies } },
@@ -431,12 +430,12 @@ describe("planKnip", () => {
 });
 
 describe("planOxc", () => {
-  const versions = { oxlint: "1.0.0", oxfmt: "0.1.0", "@interfere/landmines": "0.1.0" };
+  const versions = { oxlint: "1.0.0", "@interfere/landmines": "0.1.0" };
 
   test("puts the format check and lint first in an existing check", () => {
     const plan = planOxc({ scripts: { check: "tsc && bun run check:knip" } }, versions);
     expect(plan.pkg.scripts?.check).toBe(
-      "bun run format:check && bun run lint && tsc && bun run check:knip",
+      "bun fmt --check && bun run lint && tsc && bun run check:knip",
     );
     expect(plan.advice).toEqual([]);
   });
@@ -449,10 +448,10 @@ describe("planOxc", () => {
     expect(plan.pkg.scripts).toEqual({
       lint: "biome check .",
       format: "biome format --write .",
-      check: "tsc",
+      check: "bun fmt --check && tsc",
     });
     expect(plan.advice).toEqual([
-      "`format` runs `biome format --write .`: switch it to `oxfmt`.",
+      "`format` runs `biome format --write .`: remove it, `bun fmt` formats the repo.",
       "`lint` runs `biome check .`: switch it to `oxlint --deny-warnings`.",
     ]);
   });
@@ -460,16 +459,16 @@ describe("planOxc", () => {
   test("changes nothing once the standard is in place", () => {
     const done = {
       scripts: {
-        format: "oxfmt",
-        "format:check": "oxfmt --check",
         lint: "oxlint --deny-warnings",
-        check: "bun run format:check && bun run lint",
+        check: "bun fmt --check && bun run lint",
       },
       devDependencies: { ...versions },
     };
-    expect(
-      planOxc(done, { oxlint: "2.0.0", oxfmt: "0.2.0", "@interfere/landmines": "0.2.0" }),
-    ).toEqual({ pkg: done, notes: [], advice: [] });
+    expect(planOxc(done, { oxlint: "2.0.0", "@interfere/landmines": "0.2.0" })).toEqual({
+      pkg: done,
+      notes: [],
+      advice: [],
+    });
   });
 });
 

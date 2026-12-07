@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { INIT_FILES, KNIP_CONFIG, OXLINT_CONFIG } from "./init";
+import { FMT_CONFIG, INIT_FILES, KNIP_CONFIG, OXLINT_CONFIG } from "./init";
 import { applyAgentsBlock, render, templateVars } from "./lib/managed";
 import {
   AGENTS_BLOCK_PATH,
@@ -14,8 +14,6 @@ import {
 } from "./lib/repos";
 import { main as oxcStaged } from "./oxc-staged";
 import { withPack } from "./sync";
-
-const OXFMT = join(ROOT, "node_modules", ".bin", "oxfmt");
 
 async function withDir<T>(fn: (dir: string) => Promise<T>) {
   const dir = await mkdtemp(join(tmpdir(), "devkit-oxc-test-"));
@@ -43,13 +41,18 @@ async function template(name: string) {
   return render(await Bun.file(join(TEMPLATES_DIR, name)).text(), templateVars(repo));
 }
 
-function oxfmtCheck(dir: string) {
-  const proc = Bun.spawnSync([OXFMT, "--check", "."], { cwd: dir, stdout: "pipe", stderr: "pipe" });
+async function fmtCheck(dir: string) {
+  await Bun.write(join(dir, "bunfig.toml"), FMT_CONFIG);
+  const proc = Bun.spawnSync([process.execPath, "fmt", "--no-script", "--check", "."], {
+    cwd: dir,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   return { code: proc.exitCode, out: proc.stdout.toString() + proc.stderr.toString() };
 }
 
 describe("managed files come out formatted", () => {
-  test("every rendered template, the CI stub with pack and the init configs pass oxfmt", () =>
+  test("every rendered template, the CI stub with pack and the init configs pass bun fmt", () =>
     withDir(async (dir) => {
       const names = new Set([
         ...resolveRepos(await loadReposFile()).flatMap((r) => Object.values(r.files)),
@@ -64,7 +67,7 @@ describe("managed files come out formatted", () => {
       await Bun.write(join(dir, "ci.pack.yml"), withPack(await template("ci.bun.yml")));
       await Bun.write(join(dir, "knip.json"), KNIP_CONFIG);
       await Bun.write(join(dir, ".oxlintrc.json"), OXLINT_CONFIG);
-      const result = oxfmtCheck(dir);
+      const result = await fmtCheck(dir);
       expect(result.out).not.toContain("Format issues");
       expect(result.code).toBe(0);
     }));
@@ -72,7 +75,6 @@ describe("managed files come out formatted", () => {
   test("the AGENTS block keeps a new or formatted AGENTS.md formatted", () =>
     withDir(async (dir) => {
       const block = await Bun.file(AGENTS_BLOCK_PATH).text();
-      await Bun.write(join(dir, ".oxfmtrc.jsonc"), await template(".oxfmtrc.jsonc"));
       await Bun.write(join(dir, "NEW.md"), applyAgentsBlock(null, block, "demo"));
       await Bun.write(
         join(dir, "EXISTING.md"),
@@ -82,7 +84,7 @@ describe("managed files come out formatted", () => {
         join(dir, "TOP.md"),
         applyAgentsBlock("Rules without a heading.\n", block, "demo"),
       );
-      const result = oxfmtCheck(dir);
+      const result = await fmtCheck(dir);
       expect(result.out).not.toContain("Format issues");
       expect(result.code).toBe(0);
     }));
@@ -108,7 +110,7 @@ describe("the shared oxlint config", () => {
 
 describe("oxc-staged", () => {
   async function project(dir: string) {
-    await Bun.write(join(dir, ".oxfmtrc.jsonc"), await template(".oxfmtrc.jsonc"));
+    await Bun.write(join(dir, "bunfig.toml"), FMT_CONFIG);
     await Bun.write(join(dir, ".oxlintrc.devkit.jsonc"), await template(".oxlintrc.devkit.jsonc"));
     await Bun.write(join(dir, ".oxlintrc.json"), OXLINT_CONFIG);
     await Bun.write(join(dir, "package.json"), '{\n  "name": "demo",\n  "type": "module"\n}\n');
@@ -163,7 +165,7 @@ describe("oxc-staged", () => {
     expect(codes.unadopted).toEqual([0]);
   });
 
-  test("checks staged files with oxfmt and with oxlint, landmines included", () => {
+  test("checks staged files with bun fmt and with oxlint, landmines included", () => {
     expect(codes.root).toEqual([0, 1, 1]);
   });
 

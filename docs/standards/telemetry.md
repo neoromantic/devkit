@@ -304,8 +304,7 @@ const telemetry = createTelemetry({
     read: () =>
       (
         bb.storage.database().prepare("select json from telemetry").get() as
-          | { json: string }
-          | undefined
+          { json: string } | undefined
       )?.json,
     write: (json) => {
       bb.storage

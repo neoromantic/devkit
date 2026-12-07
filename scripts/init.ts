@@ -23,7 +23,6 @@ export const INIT_FILES: Record<Profile, Record<string, string>> = {
     ".github/workflows/ci.yml": "ci.bun.yml",
     "CONTRIBUTING.md": "CONTRIBUTING.md",
     ".github/PULL_REQUEST_TEMPLATE.md": "PULL_REQUEST_TEMPLATE.md",
-    ".oxfmtrc.jsonc": ".oxfmtrc.jsonc",
     ".oxlintrc.devkit.jsonc": ".oxlintrc.devkit.jsonc",
   },
   python: {
@@ -69,14 +68,14 @@ export const KNIP_INCLUDE = ["files", "dependencies", "devDependencies", "unlist
 
 export const KNIP_CONFIG = `{\n  "$schema": "https://unpkg.com/knip@6/schema.json",\n  "include": ${JSON.stringify(KNIP_INCLUDE).replaceAll(",", ", ")}\n}\n`;
 
-/** The lint and format standard's packages, pinned to the versions devkit tests with. */
-export const OXC_PACKAGES = ["@interfere/landmines", "oxfmt", "oxlint"];
+/** The lint standard's packages, pinned to the versions devkit tests with. */
+export const OXC_PACKAGES = ["@interfere/landmines", "oxlint"];
 
-export const OXC_SCRIPTS: Record<string, string> = {
-  format: "oxfmt",
-  "format:check": "oxfmt --check",
-  lint: "oxlint --deny-warnings",
-};
+const LINT_SCRIPT = "oxlint --deny-warnings";
+const FORMAT_CHECK = "bun fmt --check";
+
+/** The format standard: `bun fmt` with its defaults at 100 columns, in the repo's bunfig.toml. */
+export const FMT_CONFIG = "[fmt]\nprintWidth = 100\n";
 
 /** The repo's own oxlint config: the shared standard plus this repo's exceptions. */
 export const OXLINT_CONFIG =
@@ -85,7 +84,7 @@ export const OXLINT_CONFIG =
 const OXLINT_CONFIG_FILE = /^(\.oxlintrc\.jsonc?|oxlint\.config\.(ts|mts|cts|js|mjs|cjs))$/;
 
 const OTHER_TOOLS =
-  /^(biome\.jsonc?|\.eslintrc(\.\w+)?|eslint\.config\.\w+|\.prettierrc(\.\w+)?|prettier\.config\.\w+|dprint\.jsonc?|\.dprint\.jsonc?)$/;
+  /^(biome\.jsonc?|\.eslintrc(\.\w+)?|eslint\.config\.\w+|\.prettierrc(\.\w+)?|prettier\.config\.\w+|\.oxfmtrc\.jsonc?|oxfmt\.config\.\w+|dprint\.jsonc?|\.dprint\.jsonc?)$/;
 
 const CI_NAME = /^(ci|tests?|checks?|build|lint)\.ya?ml$/i;
 const CI_CONTENT =
@@ -143,9 +142,10 @@ export function planKnip(pkg: PackageJson, knipVersion: string) {
 }
 
 /**
- * Add the lint and format standard to a package.json: pinned devDependencies, the `format`,
- * `format:check` and `lint` scripts, and `check` running the format check and lint first.
- * Existing scripts that use other tools stay and get a note. Returns the new object and notes.
+ * Add the lint and format standard to a package.json: pinned devDependencies, the `lint` script,
+ * and `check` running `bun fmt --check` and lint first. A `format` script, which `bun fmt`
+ * replaces, and a `lint` script that uses another tool stay and get a note. Returns the new
+ * object and notes.
  */
 export function planOxc(pkg: PackageJson, versions: Record<string, string>) {
   const out: PackageJson = structuredClone(pkg);
@@ -167,25 +167,21 @@ export function planOxc(pkg: PackageJson, versions: Record<string, string>) {
     );
   }
   const scripts = { ...out.scripts };
-  if (!scripts.format) {
-    scripts.format = OXC_SCRIPTS.format as string;
-    notes.push("scripts.format");
-  } else if (!/\boxfmt\b/.test(scripts.format))
-    advice.push(`\`format\` runs \`${scripts.format}\`: switch it to \`oxfmt\`.`);
-  if (!scripts["format:check"] && /\boxfmt\b/.test(scripts.format ?? "")) {
-    scripts["format:check"] = OXC_SCRIPTS["format:check"] as string;
-    notes.push("scripts.format:check");
+  for (const name of ["format", "format:check"]) {
+    if (scripts[name])
+      advice.push(
+        `\`${name}\` runs \`${scripts[name]}\`: remove it, \`bun fmt\` formats the repo.`,
+      );
   }
   if (!scripts.lint) {
-    scripts.lint = OXC_SCRIPTS.lint as string;
+    scripts.lint = LINT_SCRIPT;
     notes.push("scripts.lint");
   } else if (!/\boxlint\b/.test(scripts.lint)) {
-    advice.push(`\`lint\` runs \`${scripts.lint}\`: switch it to \`oxlint --deny-warnings\`.`);
+    advice.push(`\`lint\` runs \`${scripts.lint}\`: switch it to \`${LINT_SCRIPT}\`.`);
   }
   const check = scripts.check ?? "";
   const first: string[] = [];
-  if (/\boxfmt\b/.test(scripts["format:check"] ?? "") && !/format:check|\boxfmt\b/.test(check))
-    first.push("bun run format:check");
+  if (!/\bbun fmt\b/.test(check)) first.push(FORMAT_CHECK);
   if (/\boxlint\b/.test(scripts.lint) && !/\bbun run lint\b|\boxlint\b/.test(check))
     first.push("bun run lint");
   if (first.length) {
@@ -195,7 +191,7 @@ export function planOxc(pkg: PackageJson, versions: Record<string, string>) {
           .filter((s) => scripts[s] && !first.includes(`bun run ${s}`))
           .map((s) => `bun run ${s}`);
     scripts.check = [...first, ...rest].join(" && ");
-    notes.push(`scripts.check runs ${first.map((s) => s.slice("bun run ".length)).join(" and ")}`);
+    notes.push(`scripts.check runs ${first.map((s) => s.replace("bun run ", "")).join(" and ")}`);
   }
   out.scripts = scripts;
   return { pkg: out, notes, advice };
@@ -419,6 +415,10 @@ export async function init(opts: InitOptions) {
     const knip = planKnip(oxc.pkg, knipVersion);
     const plan = { pkg: knip.pkg, notes: [...oxc.notes, ...knip.notes] };
     notes.push(...oxc.advice);
+    if (typeof plan.pkg.packageManager !== "string") {
+      plan.pkg.packageManager = `bun@${Bun.version}`;
+      plan.notes.push(`packageManager bun@${Bun.version}`);
+    }
     const test = plan.pkg.scripts?.test;
     if (!test) {
       plan.pkg.scripts = { ...plan.pkg.scripts, test: "bun test --parallel" };
@@ -474,10 +474,25 @@ export async function init(opts: InitOptions) {
           `${oxlintConfigs[0]} does not extend ./.oxlintrc.devkit.jsonc: add it to \`extends\`.`,
         );
     }
+    const bunfig = await readText(join(dir, "bunfig.toml"));
+    if (bunfig !== null && (Bun.TOML.parse(bunfig) as { fmt?: unknown }).fmt !== undefined)
+      changes.push({ path: "bunfig.toml", action: "ok", note: "existing [fmt] kept" });
+    else {
+      changes.push({
+        path: "bunfig.toml",
+        action: bunfig === null ? "create" : "update",
+        note: "[fmt] printWidth = 100",
+      });
+      if (write)
+        await Bun.write(
+          join(dir, "bunfig.toml"),
+          bunfig === null ? FMT_CONFIG : `${bunfig.trimEnd()}\n\n${FMT_CONFIG}`,
+        );
+    }
     const others = [...names].filter((n) => OTHER_TOOLS.test(n));
     if (others.length)
       notes.push(
-        `Found ${others.join(", ")}: oxlint and oxfmt replace it. Remove it and its dependencies.`,
+        `Found ${others.join(", ")}: oxlint and \`bun fmt\` replace it. Remove it and its dependencies.`,
       );
 
     const lock = await readText(join(dir, "bun.lock"));
@@ -515,7 +530,7 @@ export async function init(opts: InitOptions) {
     notes.push("Run `lefthook install` once per clone (needs lefthook and gitleaks).");
   if (profile === "bun") {
     notes.push(
-      "Run `bun run format` once and commit the result on its own, then fix what `bun run lint` reports. " +
+      "Run `bun fmt` once and commit the result on its own, then fix what `bun run lint` reports. " +
         "Exceptions go in .oxlintrc.json: https://github.com/neoromantic/devkit/blob/main/docs/standards/lint-format.md",
     );
     notes.push("Run `bun run check`: it runs the format check, lint and Knip.");
