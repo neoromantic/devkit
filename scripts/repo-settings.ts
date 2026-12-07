@@ -140,8 +140,7 @@ export function rulesetFromApi(api: GitHubRuleset) {
 
 function rulesetView(r: Ruleset) {
   const checks = r.rules.find((x) => x.type === "required_status_checks")?.parameters as
-    | StatusChecks
-    | undefined;
+    StatusChecks | undefined;
   const view: Record<string, string | string[]> = {
     target: r.target,
     enforcement: r.enforcement,

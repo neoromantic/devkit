@@ -1,5 +1,5 @@
 # managed by devkit v1: edit in https://github.com/neoromantic/devkit/blob/main/templates/lefthook.private.yml
-# Shared hooks for private repos: gitleaks and the oxfmt and oxlint check of staged files, without
+# Shared hooks for private repos: gitleaks and the bun fmt and oxlint check of staged files, without
 # the public privacy scan. Paths listed in .devkit-exclude are never read. Install once per clone:
 # lefthook install
 remotes:

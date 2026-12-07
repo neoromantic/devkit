@@ -3,8 +3,8 @@
 # Runs the script contract from package.json, skipping scripts that don't exist:
 #   check (or lint + typecheck) -> build -> pack (when pack: true) -> test -> test:e2e (when e2e: true)
 #
-# A repo on the shared lint and format standard runs oxfmt and oxlint inside `check`
-# (docs/standards/lint-format.md); this workflow only makes sure Node is new enough for them.
+# A repo on the shared lint and format standard runs `bun fmt` and oxlint inside `check`
+# (docs/standards/lint-format.md); this workflow only makes sure Node is new enough for oxlint.
 #
 # pack: true checks the release artifact without publishing it: `bun pm pack`, install the tarball
 # in a clean temp project outside the checkout (fresh HOME, allowlisted environment, no job

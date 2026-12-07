@@ -1,15 +1,17 @@
 # Lint and format standard
 
 Every JavaScript and TypeScript repo that uses devkit is formatted with
-[oxfmt](https://oxc.rs/docs/guide/usage/formatter) and linted with
+[`bun fmt`](https://bun.com/docs/format), Bun's built-in formatter, and linted with
 [oxlint](https://oxc.rs/docs/guide/usage/linter) plus the
 [landmines](https://github.com/interfere-inc/landmines) rules. Python and Go repos keep their
 own tools.
 
 ## What runs
 
-- **oxfmt** with its defaults: 100 columns, double quotes, semicolons, sorted `package.json`
-  keys. It formats every file type it supports: JS, TS, JSON, Markdown, YAML, TOML, CSS, HTML.
+- **`bun fmt`** with its defaults at 100 columns: double quotes, semicolons, trailing commas. It
+  formats every file type it supports: JS, TS, JSON, Markdown, YAML, TOML, CSS, HTML. The
+  formatter is part of Bun, so the Bun version in `packageManager` is the formatter version:
+  Bun 1.4.4 or later, the same one in CI and on the machines that commit.
 - **oxlint**: the `correctness` category of the `typescript`, `unicorn`, `oxc` and `import`
   plugins, as errors, plus a few bug-finding rules oxlint files elsewhere: `eqeqeq` (`== null`
   allowed), `no-fallthrough`, `array-callback-return`, `no-self-compare`, `no-case-declarations`,
@@ -48,35 +50,36 @@ oxlint's `jest` and `vitest` plugins skip test files that import from `bun:test`
 
 ## Where it runs
 
-- `bun run format` runs `oxfmt` and formats the repo in place.
-- `bun run check` runs `bun run format:check` (`oxfmt --check`) and `bun run lint`
-  (`oxlint --deny-warnings`) first, then the type check and Knip. `ci-bun` runs `check`.
-- Pre-commit: the shared lefthook config checks staged files with oxfmt and oxlint, from the
-  folder that holds `.oxfmtrc.jsonc` or `.oxlintrc.devkit.jsonc`. In a repo without them it
-  does nothing. It skips paths listed in `.devkit-exclude`.
-- In a repo with several workspaces, lint and format run once from the root, where the managed
-  configs live.
+- `bun fmt` formats the repo in place. There is no `format` script.
+- `bun run check` runs `bun fmt --check` and `bun run lint` (`oxlint --deny-warnings`) first,
+  then the type check and Knip. `ci-bun` runs `check`.
+- Pre-commit: the shared lefthook config checks staged files with `bun fmt`, from the folder
+  whose `bunfig.toml` has a `[fmt]` section, and with oxlint, from the folder that holds
+  `.oxlintrc.devkit.jsonc`. In a repo without them it does nothing. It skips paths listed in
+  `.devkit-exclude`.
+- In a repo with several workspaces, lint and format run once from the root, where the configs
+  live.
 
 ## Where the config lives
 
-| File                           | Owner                                                                               |
-| ------------------------------ | ----------------------------------------------------------------------------------- |
-| `.oxfmtrc.jsonc`               | devkit (managed): the shared oxfmt config.                                          |
-| `.oxlintrc.devkit.jsonc`       | devkit (managed): the shared oxlint config.                                         |
-| `.oxlintrc.devkit.react.jsonc` | devkit (managed), React repos only: the shared React rules.                         |
-| `.oxlintrc.json`               | The repo: `extends` the shared config and holds this repo's exceptions.             |
-| `.prettierignore`              | The repo, if needed: paths oxfmt leaves alone: byte-exact fixtures, vendored files. |
+| File                           | Owner                                                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------- |
+| `bunfig.toml`                  | The repo: the `[fmt]` section holds the shared `printWidth = 100`.                      |
+| `.oxlintrc.devkit.jsonc`       | devkit (managed): the shared oxlint config.                                             |
+| `.oxlintrc.devkit.react.jsonc` | devkit (managed), React repos only: the shared React rules.                             |
+| `.oxlintrc.json`               | The repo: `extends` the shared config and holds this repo's exceptions.                 |
+| `.prettierignore`              | The repo, if needed: paths `bun fmt` leaves alone: byte-exact fixtures, vendored files. |
 
-`devkit init` sets all of this up in a Bun repo: the pinned `oxlint`, `oxfmt` and
-`@interfere/landmines` devDependencies, the `format`, `format:check` and `lint` scripts,
-`check` running them, and `.oxlintrc.json`. Then run `bun run format` once, commit the
-result on its own, and fix what `bun run lint` reports.
+`devkit init` sets all of this up in a Bun repo: the pinned `oxlint` and `@interfere/landmines`
+devDependencies, the `lint` script, `check` running `bun fmt --check` and lint, `[fmt]` in
+`bunfig.toml` and `.oxlintrc.json`. Then run `bun fmt` once, commit the result on its own, and
+fix what `bun run lint` reports.
 
 ## Markdown
 
-oxfmt formats Markdown too: it pads tables and formats fenced code blocks in their language. An
-ordered list that starts above 1 directly under a paragraph line is paragraph text in
-CommonMark, and oxfmt joins it into the paragraph; put a blank line before the list. Markdown
+`bun fmt` formats Markdown too: it pads tables and formats fenced code blocks in their language.
+An ordered list that starts above 1 directly under a paragraph line is paragraph text in
+CommonMark, and `bun fmt` joins it into the paragraph; put a blank line before the list. Markdown
 that a program reads, such as parser fixtures, generated files or vendored files pinned by hash
 (installed agent skills), goes in `.prettierignore`. When a repo adopts the standard, it formats
 everything, docs included, in one commit of its own.
