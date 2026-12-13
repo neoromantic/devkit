@@ -2,9 +2,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { excludePathspecs } from "./lib/exclude.ts";
+import { isManaged, LINT_CONFIG } from "./lib/managed.ts";
 
 const FMT_MIN_BUN = "1.4.4";
-const LINT_CONFIG = ".oxlintrc.devkit.jsonc";
 const LINTABLE = /\.[cm]?[jt]sx?$/;
 
 function git(cwd: string, args: string[]) {
@@ -24,7 +24,7 @@ function formats(dir: string) {
 
 function lints(dir: string) {
   const path = join(dir, LINT_CONFIG);
-  return existsSync(path) && readFileSync(path, "utf8").includes("managed by devkit");
+  return existsSync(path) && isManaged(readFileSync(path, "utf8"));
 }
 
 function owners(root: string, files: string[], adopted: (dir: string) => boolean) {

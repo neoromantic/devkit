@@ -2,7 +2,7 @@
 import { lstat, readdir } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { isManaged } from "./lib/managed";
+import { isManaged, LINT_CONFIG, WRITE_ACTIONS } from "./lib/managed";
 import { type Repo, ROOT } from "./lib/repos";
 import { type Change, declaresBin, syncCheckout } from "./sync";
 
@@ -23,7 +23,7 @@ export const INIT_FILES: Record<Profile, Record<string, string>> = {
     ".github/workflows/ci.yml": "ci.bun.yml",
     "CONTRIBUTING.md": "CONTRIBUTING.md",
     ".github/PULL_REQUEST_TEMPLATE.md": "PULL_REQUEST_TEMPLATE.md",
-    ".oxlintrc.devkit.jsonc": ".oxlintrc.devkit.jsonc",
+    [LINT_CONFIG]: LINT_CONFIG,
   },
   python: {
     ...COMMON_FILES,
@@ -463,7 +463,7 @@ export async function init(opts: InitOptions) {
       if (write) await Bun.write(join(dir, ".oxlintrc.json"), OXLINT_CONFIG);
     } else {
       const text = (await readText(join(dir, oxlintConfigs[0] as string))) ?? "";
-      const extended = text.includes(".oxlintrc.devkit.jsonc");
+      const extended = text.includes(LINT_CONFIG);
       changes.push({
         path: oxlintConfigs.join(", "),
         action: "ok",
@@ -535,10 +535,7 @@ export async function init(opts: InitOptions) {
     );
     notes.push("Run `bun run check`: it runs the format check, lint and Knip.");
   }
-  if (
-    !write &&
-    changes.some((c) => c.action === "create" || c.action === "update" || c.action === "adopt")
-  ) {
+  if (!write && changes.some((c) => WRITE_ACTIONS.has(c.action))) {
     notes.push("Dry run: nothing was written. Run again without --dry-run.");
   }
   const result: InitResult = {
