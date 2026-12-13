@@ -97,15 +97,17 @@ copy keeps coming back, add a narrow `ignore`.
 - It needs `origin/main` fetched. `--base` takes a revision as given, hence the merge base.
 - The CLI runs on Node 22.18 or later on macOS (Apple Silicon) or Linux; it fails under the Bun
   runtime. On Windows Bun skips the package.
-- Coherence's write-time advice (`coherence mirrors advice --file <path>` after a
-  `coherence query mirrors`) reads uncommitted text, but answers `"advice": []` when no
-  reading has been kept yet too; check `"indexPresent": true`. It is not part of the script.
+- Coherence's write-time advice reads an uncommitted file against a kept reading of `HEAD`:
+  `coherence query mirrors --refresh`, then `coherence query mirrors advice --file <path> --json`.
+  Only a reading of `HEAD` with history keeps it; `--no-history`, `--rev` and `--all` keep none,
+  so `bun run mirrors` leaves none. Without it advice still answers `"advice": []` and exit 0;
+  check `"indexPresent": true`. It is not part of the script.
 - devkit installs no Coherence hooks and no Coherence CI job. Its `ci install --mode comment`
   posts a pull request comment and can still fail the job, and `--mode fail` blocks the merge.
 
 ## Network, license and cost
 
-- `query mirrors` sends nothing. Coherence's telemetry is off until a user opts in, and
+- In 1.18.0 no module `query mirrors` loads opens a connection. Coherence's telemetry is off until a user opts in, and
   `DO_NOT_TRACK=1` refuses it. The daily npm update check runs only from Coherence's
   session-start hook, which devkit doesn't install; `COHERENCE_NO_UPDATE_CHECK=1` turns it off
   explicitly. Its 37 MB embedding model downloads only on `coherence lexicon model --download`.
