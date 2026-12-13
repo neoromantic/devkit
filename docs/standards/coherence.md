@@ -101,7 +101,11 @@ copy keeps coming back, add a narrow `ignore`.
   runtime. On Windows Bun skips the package.
 - Coherence's per-file advice (`coherence query mirrors advice --file`) is not part of this setup,
   and devkit hasn't checked that it reliably compares an uncommitted file with `HEAD`. Use the
-  hand check above.
+  hand check above. If you use it on your own, an empty answer may only mean a missing or stale
+  index: in 1.18.0 `query mirrors --refresh` can exit 0 without a current index, and
+  `indexPresent` can be `true` for an old one. Read an empty answer as "no advice" only if, after
+  the refresh, `.coherence/mirrors/advice.json` exists, the commit it records equals the current
+  `HEAD`, and loading it reports `indexPresent: true`. Otherwise the result is unknown.
 - devkit installs no Coherence hooks and no Coherence CI job. Its `ci install --mode comment`
   posts a pull request comment and can still fail the job, and `--mode fail` blocks the merge.
 
