@@ -22,6 +22,35 @@ How repos that use devkit test. The lint rules that enforce part of it are in
 - Tests run offline and use made-up data. Live tests are opt-in, selected by a file suffix, and
   read their credentials from the environment.
 
+## Decision models
+
+A decision model answers with probabilities: yes or no, one of several options, or a level on a
+scale. A unit test can't show that a change to it helps; a measured comparison can. Run one only
+when the same costly mistakes keep coming back on held-out cases. Otherwise keep the direct
+question.
+
+1. Before fitting anything, set the cost of a miss, a false alarm and a manual check, the
+   smallest gain worth shipping, and the latency and cost per decision you accept.
+2. Split by whole group: a conversation, a ticket and its retellings go entirely to fitting or
+   entirely to checking. Choose questions and thresholds on the fitting part only, and keep fresh
+   cases for the final test.
+3. Compare three options on the same inputs and model version: the direct question as it is, the
+   same question retuned (a new threshold or calibration), and the direct question with side
+   questions, for example from
+   [SideQuestions](https://github.com/cmpnd-ai/dspy-side-questions#known-limitations). It takes
+   one `dspy.Predict` with typed outputs and splits its check set at random unless you pass a
+   `checkset`.
+4. Count misses and false alarms separately and weight them by cost. Add latency and the cost of
+   a thousand decisions, including the fitting runs.
+5. Keep the simplest option unless another beats it by the gain you set, across several groups.
+
+A made-up example: a review tool asks "Does this message unblock the reviewer?" before it pings
+them. It keeps scoring "The build is uploaded, access is still closed" above "Access to the build
+is open". No threshold puts those two in the right order, so retuning can't help. Side questions
+such as "Does the message say a known blocker is gone?" and "Does it repeat a status the reviewer
+already knows?" might. Keep them only if, on held-out groups, the misses they fix outweigh the
+false alarms they add, at the latency and cost you set.
+
 ## Layout
 
 - JS and TS tests sit beside their code as `<subject>.test.ts`. Scripts select
