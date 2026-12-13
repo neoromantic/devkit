@@ -79,6 +79,17 @@ plugin:
 - In a workspace, the task runner caches test results by the package's inputs and those of its
   dependencies, so a change to a dependency still reruns the tests. A package whose tests read
   files outside it turns the cache off for its own tests.
+- Bun's global store (`install.globalStore`, or `BUN_INSTALL_GLOBAL_STORE=1`) is off by default
+  and is not a devkit default. It applies only to the isolated linker, so first check that the
+  Bun version the repo really runs documents it, which linker a clean checkout really gets, and
+  that the persistent cache is shared only inside one trust boundary. Moving a repo to another
+  linker is a separate change with its own checks. On an isolated repo, run
+  `bun install --frozen-lockfile` and the same command with `BUN_INSTALL_GLOBAL_STORE=1` in two
+  clean checkouts, keeping the usual lifecycle script policy. With the store on, shared packages
+  link to the same targets in both checkouts, the lockfile stays unchanged, and the install is
+  faster net of restoring the cache. Types, tests, a real build without the task cache and a run
+  of the built artifact with no access to the store all pass. Without a measured win and a
+  working product it stays off.
 - A slow step is not always a miss. A step that installs and then runs `check` is as slow as its
   type check; a self-hosted runner downloads a toolchain once and finds it in its tool cache on
   later runs.
