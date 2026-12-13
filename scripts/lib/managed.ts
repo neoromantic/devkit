@@ -1,6 +1,7 @@
 import type { Repo } from "./repos";
 
 export const MANAGED_MARK = "managed by devkit";
+export const LINT_CONFIG = ".oxlintrc.devkit.jsonc";
 export const AGENTS_BEGIN = /<!-- devkit:agents v\d+ -->/;
 export const AGENTS_END = "<!-- /devkit:agents -->";
 
@@ -66,6 +67,12 @@ export function applyAgentsBlock(existing: string | null, block: string, repoNam
 }
 
 export type FileAction = "ok" | "create" | "update" | "adopt" | "skip";
+
+export const WRITE_ACTIONS: ReadonlySet<string> = new Set<FileAction>([
+  "create",
+  "update",
+  "adopt",
+]);
 
 export function planFile(existing: string | null, desired: string, adopt: boolean) {
   if (existing === desired) return "ok";

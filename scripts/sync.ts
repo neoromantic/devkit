@@ -3,7 +3,14 @@ import { lstat, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { applyAgentsBlock, type FileAction, planFile, render, templateVars } from "./lib/managed";
+import {
+  applyAgentsBlock,
+  type FileAction,
+  planFile,
+  render,
+  templateVars,
+  WRITE_ACTIONS,
+} from "./lib/managed";
 import {
   AGENTS_BLOCK_PATH,
   isFrozen,
@@ -84,8 +91,7 @@ export async function syncCheckout(
     const desired = template === "ci.bun.yml" && pack ? withPack(rendered) : rendered;
     const existing = await readOrNull(join(dir, target));
     const action = planFile(existing, desired, opts.adopt);
-    if (action === "create" || action === "update" || action === "adopt")
-      await write(join(dir, target), desired);
+    if (WRITE_ACTIONS.has(action)) await write(join(dir, target), desired);
     changes.push({
       path: target,
       action,
@@ -138,8 +144,6 @@ function printChanges(repo: Repo, changes: Change[]) {
     console.log(`  ${c.action.padEnd(6)} ${c.path}${c.note ? `  — ${c.note}` : ""}`);
   }
 }
-
-const WRITE_ACTIONS = new Set(["create", "update", "adopt"]);
 
 export async function main(argv: string[]) {
   if (argv.includes("--help") || argv.includes("-h")) {
