@@ -69,7 +69,8 @@ features the published package doesn't have yet.
 ## Reading the output
 
 The shared agent rule runs `bun run mirrors` after committing a TypeScript change, before the
-pull request. It prints a JSON array:
+pull request. It compares the branch's commits with their base, not uncommitted edits, and prints
+a JSON array:
 
 - `[]`: the branch's commits added no repeat the reading can see.
 - Each item has a `kind` (`constant`, `copy`, `subset`, `rule`, `drift`), the `value`, the
@@ -89,19 +90,18 @@ copy keeps coming back, add a narrow `ignore`.
 
 ## Limits
 
-- It reads commits, not uncommitted edits.
 - `born` compares values with the base. A new copy of a value the base already repeats is not
-  reported, so it doesn't find every new copy.
+  reported, so it doesn't find every new copy, and `[]` after a commit doesn't replace a check
+  before it. Before committing a new or changed TypeScript or JavaScript file, compare by hand
+  what the diff adds with the definition it repeats, such as a list of keys.
 - An existing pair can be reported again when an unrelated change reclassifies it; the script
   drops repeats with no copy in a file the branch changed.
 - It needs `origin/main` fetched. `--base` takes a revision as given, hence the merge base.
 - The CLI runs on Node 22.18 or later on macOS (Apple Silicon) or Linux; it fails under the Bun
   runtime. On Windows Bun skips the package.
-- Coherence's write-time advice reads an uncommitted file against a kept reading of `HEAD`:
-  `coherence query mirrors --refresh`, then `coherence query mirrors advice --file <path> --json`.
-  Only a reading of `HEAD` with history keeps it; `--no-history`, `--rev` and `--all` keep none,
-  so `bun run mirrors` leaves none. Without it advice still answers `"advice": []` and exit 0;
-  check `"indexPresent": true`. It is not part of the script.
+- Coherence's per-file advice (`coherence query mirrors advice --file`) is not part of this setup,
+  and devkit hasn't checked that it reliably compares an uncommitted file with `HEAD`. Use the
+  hand check above.
 - devkit installs no Coherence hooks and no Coherence CI job. Its `ci install --mode comment`
   posts a pull request comment and can still fail the job, and `--mode fail` blocks the merge.
 
