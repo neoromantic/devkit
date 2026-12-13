@@ -37,7 +37,7 @@ Python and Go repos keep their native tools.
 | `templates/`                      | Managed files: CI stubs, `renovate.json`, `SECURITY.md`, `CONTRIBUTING.md`, PR template, `.gitleaks.toml`, `.github/zizmor.yml`, `lefthook.yml` (public and private), `.oxlintrc.devkit.jsonc`, `.oxlintrc.devkit.react.jsonc` |
 | `templates/telemetry/`            | Single-file usage telemetry clients for TypeScript, Go and Python, with no dependencies                                                                                                                                        |
 | `renovate/`                       | Renovate presets: `default` and `maintenance` (no majors)                                                                                                                                                                      |
-| `docs/standards/`                 | README, docs, product content, paid readiness, delivery, Homebrew, agent-instruction, security, usage telemetry, code patterns, testing, CI speed, and lint and format standards                                               |
+| `docs/standards/`                 | README, docs, product content, paid readiness, delivery, Homebrew, agent-instruction, security, usage telemetry, code patterns, testing, CI speed, Coherence mirrors, and lint and format standards                            |
 
 ## Use it in a repo
 
@@ -268,6 +268,16 @@ sends only after the user turns usage sharing on.
 Events, properties, the notice and the off switches are in
 [docs/standards/telemetry.md](docs/standards/telemetry.md). Libraries never send anything on
 their own.
+
+### Coherence mirrors
+
+A TypeScript repo whose history shows repeated values and lists its checks miss can add
+PostHog Coherence's mirror reading as advice before a pull request: a pinned
+`tools/coherence/` folder outside the repo's install and CI, a `mirrors` script, and
+`/.coherence/` in `.gitignore`. `bun run mirrors` prints the values and lists the branch's
+commits wrote again, or `[]`; the shared agent rule runs it where the script exists. Setup,
+how to read the output, limits and how to turn it off are in
+[docs/standards/coherence.md](docs/standards/coherence.md).
 
 ### Renovate
 

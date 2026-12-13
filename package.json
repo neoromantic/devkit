@@ -32,7 +32,8 @@
     "privacy-scan": "bun scripts/privacy-scan.ts",
     "sync": "bun scripts/sync.ts",
     "repo-settings": "bun scripts/repo-settings.ts",
-    "status": "bun scripts/status.ts"
+    "status": "bun scripts/status.ts",
+    "mirrors": "bun install --cwd tools/coherence --frozen-lockfile --omit=optional --ignore-scripts >/dev/null && base=$(git merge-base origin/main HEAD) && DO_NOT_TRACK=1 COHERENCE_NO_UPDATE_CHECK=1 tools/coherence/node_modules/.bin/coherence query mirrors --no-history --json --base $base | jq -e --arg changed \"$(git diff --name-only $base HEAD)\" '.base.born | map(select(any(.sites[]; .file as $f | $changed | split(\"\\n\") | index($f))))'"
   },
   "devDependencies": {
     "@interfere/landmines": "0.1.0",
