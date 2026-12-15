@@ -262,6 +262,16 @@ describe("syncCreemCatalog and verifyCreemCatalog", () => {
         },
       ],
     },
+    {
+      name: "App Lifetime",
+      description: "Onetime plan",
+      price: 7900,
+      currency: "USD",
+      billing_type: "onetime",
+      tax_mode: "inclusive",
+      tax_category: "saas",
+      external_id: "app_lifetime",
+    },
   ];
 
   test("upserts idempotently and verifies read-only without mutating", async () => {
@@ -300,9 +310,22 @@ describe("syncCreemCatalog and verifyCreemCatalog", () => {
       if (req.method === "GET" && req.url.includes("/v1/products/search")) {
         return {
           body: {
-            items: [stored],
+            items: [
+              stored,
+              {
+                ...stored,
+                id: "prod_life",
+                name: "App Lifetime",
+                description: "Onetime plan",
+                price: 7900,
+                billing_type: "onetime",
+                billing_period: "once",
+                external_id: "app_lifetime",
+                features: [],
+              },
+            ],
             pagination: {
-              total_records: 1,
+              total_records: 2,
               total_pages: 1,
               current_page: 1,
               next_page: null,
@@ -333,11 +356,15 @@ describe("syncCreemCatalog and verifyCreemCatalog", () => {
     );
     expect(synced.products[0]?.result).toBe("created");
     expect(recorded[0]?.url).toContain("/v1/products?dry_run=true");
-    expect(recorded[1]?.url).toContain("/v1/product-groups?dry_run=true");
+    expect(recorded[1]?.url).toContain("/v1/products?dry_run=true");
+    expect(recorded[2]?.url).toContain("/v1/product-groups?dry_run=true");
 
     const okReport = await verifyCreemCatalog(client, products);
     expect(okReport.ok).toBe(true);
-    expect(okReport.matched).toEqual([{ externalId: "app_annual", id: "prod_abc" }]);
+    expect(okReport.matched).toEqual([
+      { externalId: "app_annual", id: "prod_abc" },
+      { externalId: "app_lifetime", id: "prod_life" },
+    ]);
 
     stored.price = 2900;
     const mismatchReport = await verifyCreemCatalog(client, products);

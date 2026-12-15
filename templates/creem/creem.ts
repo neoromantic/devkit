@@ -56,7 +56,7 @@ export interface CreemProductRequest {
   price: number;
   currency: string;
   billing_type: CreemBillingType;
-  billing_period: CreemBillingPeriod;
+  billing_period?: CreemBillingPeriod;
   recurring_interval?: "day" | "week" | "month" | "year";
   recurring_interval_count?: number;
   tax_mode?: CreemTaxMode;
@@ -746,7 +746,11 @@ export async function verifyCreemCatalog(
       ["price", expected.price, actual.price],
       ["currency", expected.currency, actual.currency],
       ["billing_type", expected.billing_type, actual.billing_type],
-      ["billing_period", expected.billing_period, actual.billing_period],
+      [
+        "billing_period",
+        expected.billing_period ?? (expected.billing_type === "onetime" ? "once" : undefined),
+        actual.billing_period,
+      ],
     ];
     if (expected.trial_period_days !== undefined) {
       checks.push([
