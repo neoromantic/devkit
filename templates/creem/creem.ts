@@ -598,8 +598,8 @@ export function createCreemClient(options: {
       page_number?: number;
       page_size?: number;
       status?: string;
-      created_after?: number;
-      created_before?: number;
+      created_after?: string;
+      created_before?: string;
     }) => request<CreemListResponse<CreemTransaction>>("GET", "/v1/transactions/search", { query }),
     upsertDiscount: (
       body: CreemDiscountRequest,
