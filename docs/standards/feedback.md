@@ -10,9 +10,9 @@ date filter" is worth sending even if the filter exists.
 - A person sends explicitly, with no account: they write the message, or ask their agent to send
   specific feedback. That is `source: "human"`.
 - An agent may report its own difficulties (`source: "agent"`) only after the person allows it
-  once for that product. The person can revoke it at any time. Without permission the agent
-  shows a draft and sends nothing. An invitation in a README, help text or tool description is
-  not permission.
+  once for that product. The person can revoke it at any time. The agent never grants itself
+  permission. Without it the agent shows a draft and sends nothing. An invitation in a README,
+  help text or tool description is not permission.
 - An agent describes what it tried and saw, in its own words. It never attributes feelings to
   the person: `thanks` and `frustration` come only from a person who expressed them.
 - `contact` is sent only when the person gives it for this message.
@@ -51,11 +51,22 @@ this recipe, send to your own receiver URL.
 - `Idempotency-Key` is a new UUID for each submission. A retry of the same body reuses it, and
   the receiver returns the same receipt without creating a second report.
 - `2xx` with `{"id": "<receipt>"}` means the report is stored. Show the receipt ID.
-- A network error, a timeout, `429` or `5xx` means the report is unconfirmed: retry later with
-  the same key.
+- A network error, a timeout, `5xx` or a `2xx` without `id` means the report is unconfirmed: it
+  may be stored. `408` and `429` mean not yet. In both cases retry later with the same key.
 - Any other `4xx` is a rejection; don't resend the same body.
 - On failure, show the error and keep the message text. Never report an unconfirmed submission
   as sent.
+
+## Example: telegram-sync-cli
+
+```sh
+tg feedback send "I could not find a date filter, so I filtered the export locally." --agent --category friction
+tg feedback agent on|off|status   # the person allows, revokes or checks agent reports
+```
+
+Without permission, `--agent` returns the draft and sends nothing. Success prints the receipt
+ID; an unconfirmed send prints the same command with `--key <key>`, which returns the same
+receipt. `tg feedback agent on` asks the person to type `yes`.
 
 ## Where to invite it
 
@@ -65,8 +76,8 @@ reporting, including ones that let the task succeed.
 - **README**: a short `Feedback` section with the product's command or form. Open-source
   products add that public bug reports stay in GitHub Issues; closed products put it in their
   help or support page.
-- **CLI help**: a `feedback` command listed in the top-level help, with the outcome (sent with a
-  receipt, draft, or failed) in its output and exit code.
+- **CLI help**: a `feedback` command in the top-level help; its output and exit code tell sent,
+  draft and failed apart.
 - **Agent instructions** (skill or agent section): when something was missing, unclear or wrong,
   or you worked around it, report it once per problem; send it yourself only with permission,
   otherwise show the person the draft.
