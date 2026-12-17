@@ -38,7 +38,7 @@ Python and Go repos keep their native tools.
 | `templates/telemetry/`            | Single-file usage telemetry clients for TypeScript, Go and Python, with no dependencies                                                                                                                                        |
 | `templates/creem/`                | Single-file Creem Merchant of Record client (`creem.ts`) and desktop license client (`license.py`), with no dependencies                                                                                                       |
 | `renovate/`                       | Renovate presets: `default` and `maintenance` (no majors)                                                                                                                                                                      |
-| `docs/standards/`                 | README, docs, product content, paid readiness, delivery, Homebrew, agent-instruction, security, usage telemetry, code patterns, testing, CI speed, Coherence mirrors, and lint and format standards                            |
+| `docs/standards/`                 | README, docs, product content, paid readiness, delivery, Homebrew, agent-instruction, security, usage telemetry, feedback, code patterns, testing, CI speed, Coherence mirrors, and lint and format standards                  |
 
 ## Use it in a repo
 
@@ -269,6 +269,15 @@ sends only after the user turns usage sharing on.
 Events, properties, the notice and the off switches are in
 [docs/standards/telemetry.md](docs/standards/telemetry.md). Libraries never send anything on
 their own.
+
+### Feedback
+
+Products invite private feedback from people and agents in their README, CLI help, agent
+instructions, MCP tools and WebMCP tools on their pages. A submission is one JSON request with the
+sender's own words, `source: "human"` or `"agent"` and an `Idempotency-Key`; a `2xx` returns a
+receipt ID. Agents send their own observations only after the person allows it for that product,
+and otherwise show a draft. The contract, examples and consent rules are in
+[docs/standards/feedback.md](docs/standards/feedback.md).
 
 ### Coherence mirrors
 

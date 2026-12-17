@@ -23,8 +23,10 @@ material to `docs/`.
 6. **Features.** Short bullets. Only what ships today; no roadmap items.
 7. **Usage.** Commands and options people actually use. Link the full reference.
 8. **For AI agents.** How an agent should call the tool (JSON output, exit codes, skills).
-9. **Contributing, Security, License.** One line each, linking `CONTRIBUTING.md`, `SECURITY.md`
-   and `LICENSE`.
+9. **Feedback.** How to tell the maintainer privately what was missing or broken, see
+   [feedback.md](feedback.md).
+10. **Contributing, Security, License.** One line each, linking `CONTRIBUTING.md`, `SECURITY.md`
+    and `LICENSE`.
 
 ## Rules
 
