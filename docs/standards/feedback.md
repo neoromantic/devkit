@@ -38,7 +38,7 @@ agent chose to send.
 One HTTPS request per submission:
 
 ```
-POST https://sergeybaus.com/api/feedback
+POST https://www.sergeybaus.com/api/feedback
 Content-Type: application/json
 Idempotency-Key: 3f1b8a52-6c0e-4d7a-9b21-5e8f0c4d2a19
 
@@ -76,7 +76,7 @@ report a failed or unconfirmed submission as sent.
 
 ### Receivers
 
-`https://sergeybaus.com/api/feedback` accepts only products its maintainer has connected and
+`https://www.sergeybaus.com/api/feedback` accepts only products its maintainer has connected and
 rejects other slugs. If you copy this recipe for your own product, run your own receiver and put
 its URL in the product. A receiver:
 
@@ -93,7 +93,7 @@ The same function serves a CLI, an MCP server and a page. It never throws; the c
 outcome into output.
 
 ```ts
-const FEEDBACK_URL = "https://sergeybaus.com/api/feedback";
+const FEEDBACK_URL = "https://www.sergeybaus.com/api/feedback";
 
 type Feedback = {
   message: string;
@@ -131,7 +131,7 @@ async function sendFeedback(
 From a shell or any other language, the request is the same:
 
 ```sh
-curl -sS --fail-with-body https://sergeybaus.com/api/feedback \
+curl -sS --fail-with-body https://www.sergeybaus.com/api/feedback \
   -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen)" \
   -d '{"product":"telegram-sync-cli","version":"0.17.2","source":"human","category":"thanks","message":"Thanks, sync just works."}'
 ```
