@@ -37,27 +37,30 @@ curl -sS --fail-with-body https://www.sergeybaus.com/api/feedback \
 | Field      | Required | Value                                                                      |
 | ---------- | -------- | -------------------------------------------------------------------------- |
 | `product`  | yes      | the product slug, the same as telemetry's `product`                        |
-| `message`  | yes      | short plain text in the sender's own words                                 |
+| `message`  | yes      | plain text in the sender's own words, 1–4000 UTF-16 units after trimming   |
 | `source`   | yes      | `human` or `agent`                                                         |
 | `category` | no       | `friction`, `bug`, `feature`, `thanks` or `frustration`; omit for opinions |
-| `version`  | no       | the product version                                                        |
-| `contact`  | no       | how to reach the person, only when they gave it                            |
+| `version`  | no       | the product version, up to 64 characters                                   |
+| `contact`  | no       | how to reach the person, only when they gave it; up to 200 characters      |
 
-This receiver accepts only the maintainer's connected products. If you are another author using
-this recipe, send to your own receiver URL.
+The JSON body is at most 16 KiB (`413` above that). This receiver accepts only the maintainer's
+connected products; another author using this recipe sends to their own receiver URL.
 
 ## Retries and errors
 
 - `Idempotency-Key` is a new UUID for each submission. A retry of the same body reuses it, and
   the receiver returns the same receipt without creating a second report.
 - `2xx` with `{"id": "<receipt>"}` means the report is stored. Show the receipt ID.
-- A network error, a timeout, `5xx` or a `2xx` without `id` means the report is unconfirmed: it
-  may be stored. `408` and `429` mean not yet. In both cases retry later with the same key.
-- Any other `4xx` is a rejection; don't resend the same body.
+- A network error, a timeout, `408`, `5xx` or a `2xx` without `id` means the report is
+  unconfirmed and may be stored: retry later with the same key. On `429`, wait `Retry-After` first.
+- `409` means the key was already used for a different body: that is a new submission with a new
+  key. Any other `4xx` is a rejection; don't resend the same body.
 - On failure, show the error and keep the message text. Never report an unconfirmed submission
   as sent.
 
 ## Example: telegram-sync-cli
+
+Needs telegram-sync-cli 0.18.0 or later.
 
 ```sh
 tg feedback send "I could not find a date filter, so I filtered the export locally." --agent --category friction
