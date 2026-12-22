@@ -47,7 +47,7 @@
 - Architecture rules that a change could break, with the reason.
 - Gotchas that cost someone an hour.
 - Paths that agents and tools must never read or list, and how commands exclude them (git
-  pathspecs, `.gitignore`-aware search, `.prettierignore` and oxlint `ignorePatterns`).
+  pathspecs, `.gitignore`-aware search, `.prettierignore` and `ignorePatterns` in `[lint]`).
 
 ## Agent tooling
 

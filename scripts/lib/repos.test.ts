@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { isManaged, render, templateVars } from "./managed";
+import { applyBunfig, isManaged, LINT_TEMPLATE, render, templateVars } from "./managed";
 import { AGENTS_BLOCK_PATH, isFrozen, loadReposFile, resolveRepos, TEMPLATES_DIR } from "./repos";
 import {
   applyPlan,
@@ -76,7 +76,8 @@ describe("repos.yml", () => {
         await Bun.file(join(TEMPLATES_DIR, template)).text(),
         templateVars(devkit),
       );
-      expect(await Bun.file(join(TEMPLATES_DIR, "..", target)).text()).toBe(want);
+      const have = await Bun.file(join(TEMPLATES_DIR, "..", target)).text();
+      expect(have).toBe(template === LINT_TEMPLATE ? (applyBunfig(have, want) as string) : want);
     }
   });
 

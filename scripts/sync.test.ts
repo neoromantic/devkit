@@ -51,6 +51,22 @@ describe("syncCheckout", () => {
       expect(adopt.find((c) => c.path === "SECURITY.md")?.action).toBe("adopt");
     }));
 
+  test("puts the lint block into bunfig.toml beside the repo's own settings", () =>
+    withDir(async (dir) => {
+      const lint = { ...repo, files: { "bunfig.toml": "lint.toml" } };
+      await Bun.write(join(dir, "bunfig.toml"), "[test]\ncoverage = true\n");
+      const first = await syncCheckout(lint, dir, { adopt: false });
+      expect(first[0]?.action).toBe("update");
+      const text = await Bun.file(join(dir, "bunfig.toml")).text();
+      expect(text).toStartWith("[test]\ncoverage = true\n\n[fmt]\nprintWidth = 100\n\n[lint]\n");
+      expect(text).toEndWith("\n# /devkit:lint\n");
+      expect((await syncCheckout(lint, dir, { adopt: false }))[0]?.action).toBe("ok");
+
+      await Bun.write(join(dir, "bunfig.toml"), "[lint]\n");
+      expect((await syncCheckout(lint, dir, { adopt: false }))[0]?.action).toBe("warn");
+      expect(await Bun.file(join(dir, "bunfig.toml")).text()).toBe("[lint]\n");
+    }));
+
   test("never writes through a symlinked AGENTS.md", () =>
     withDir(async (dir) => {
       await Bun.write(join(dir, "CLAUDE.md"), "# rules\n");

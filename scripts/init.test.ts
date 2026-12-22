@@ -3,17 +3,16 @@ import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  FMT_CONFIG,
   init,
   INIT_FILES,
   KNIP_CONFIG,
   KNIP_INCLUDE,
-  OXC_PACKAGES,
-  OXLINT_CONFIG,
+  LANDMINES,
+  LANDMINES_EXTENSION,
   planKnip,
-  planOxc,
+  planLint,
 } from "./init";
-import { render, templateVars } from "./lib/managed";
+import { applyBunfig, LINT_TEMPLATE, render, templateVars } from "./lib/managed";
 import { loadReposFile, type Repo, ROOT, TEMPLATES_DIR } from "./lib/repos";
 import { syncCheckout, withPack } from "./sync";
 
@@ -22,9 +21,7 @@ const OWN = (await Bun.file(join(ROOT, "package.json")).json()).devDependencies 
   string
 >;
 const KNIP = OWN.knip as string;
-const TOOLS = Object.fromEntries(
-  ["knip", ...OXC_PACKAGES].map((name) => [name, OWN[name] as string]),
-);
+const TOOLS = { [LANDMINES]: OWN[LANDMINES] as string, knip: KNIP };
 const KNIP_BIN = join(ROOT, "node_modules", ".bin", "knip");
 
 async function withDir(fn: (dir: string) => Promise<void>) {
@@ -118,13 +115,11 @@ describe("init: fresh Bun project", () => {
         "create .github/workflows/ci.yml",
         "create CONTRIBUTING.md",
         "create .github/PULL_REQUEST_TEMPLATE.md",
-        "create .oxlintrc.devkit.jsonc",
+        "create bunfig.toml",
         "create AGENTS.md",
         "create CLAUDE.md",
         "update package.json",
         "create knip.json",
-        "create .oxlintrc.json",
-        "create bunfig.toml",
       ]);
       expect(actions(dry)).toEqual([...actions(run), "create bun.lock"]);
       expect(run.notes.join("\n")).toContain("Run `bun install`");
@@ -133,14 +128,16 @@ describe("init: fresh Bun project", () => {
       expect(pkg.devDependencies).toEqual(TOOLS);
       expect(Object.keys(pkg.devDependencies)).toEqual(Object.keys(TOOLS).sort());
       expect(pkg.scripts).toEqual({
-        lint: "oxlint --deny-warnings",
-        "check:knip": "knip",
-        check: "bun fmt --check && bun run lint && bun run check:knip",
+        lint: "bun lint --no-script --threads=4 --deny-warnings",
+        "check:knip": "bun --bun knip",
+        check: "bun fmt --no-script --check && bun run lint && bun run check:knip",
         test: "bun test --parallel",
       });
+      expect(pkg.packageExtensions).toEqual({ [LANDMINES]: LANDMINES_EXTENSION });
       expect(await Bun.file(join(dir, "knip.json")).text()).toBe(KNIP_CONFIG);
-      expect(await Bun.file(join(dir, ".oxlintrc.json")).text()).toBe(OXLINT_CONFIG);
-      expect(await Bun.file(join(dir, "bunfig.toml")).text()).toBe(FMT_CONFIG);
+      expect(await Bun.file(join(dir, "bunfig.toml")).text()).toBe(
+        applyBunfig(null, await Bun.file(join(TEMPLATES_DIR, LINT_TEMPLATE)).text()) as string,
+      );
       expect(pkg.packageManager).toBe(`bun@${Bun.version}`);
       expect(run.notes.join("\n")).toContain("Run `bun fmt` once");
       const ci = await Bun.file(join(dir, ".github/workflows/ci.yml")).text();
@@ -196,7 +193,7 @@ describe("init: fresh Bun project", () => {
         ),
       ).toBe(true);
       expect((await Bun.file(join(dir, "package.json")).json()).scripts.check).toBe(
-        "bun fmt --check && bun run lint && bun run typecheck && bun run check:knip",
+        "bun fmt --no-script --check && bun run lint && bun run typecheck && bun run check:knip",
       );
       await fakeLock(dir);
       expect((await init({ dir, dryRun: true })).changes.every((c) => c.action === "ok")).toBe(
@@ -309,13 +306,15 @@ describe("init: existing project", () => {
       const pkg = {
         name: "demo",
         scripts: { lint: "eslint .", typecheck: "tsc --noEmit", test: "bun test" },
-        devDependencies: { typescript: "5.0.0", knip: "^5.0.0" },
+        devDependencies: { typescript: "5.0.0", knip: "^5.0.0", eslint: "9.0.0" },
+        packageManager: "bun@1.4.0",
       };
       await Bun.write(join(dir, "package.json"), `${JSON.stringify(pkg, null, "\t")}\n`);
       await writeJson(join(dir, "bun.lock"), {
         workspaces: { "": { devDependencies: { knip: "^5.0.0" } } },
       });
       await Bun.write(join(dir, "knip.config.ts"), "export default {}\n");
+      await Bun.write(join(dir, "eslint.config.js"), "export default []\n");
       await mkdir(join(dir, ".github/workflows"), { recursive: true });
       await Bun.write(join(dir, ".github/workflows/test.yml"), "name: test\n");
       await mkdir(join(dir, ".husky"));
@@ -337,12 +336,12 @@ describe("init: existing project", () => {
       const text = await Bun.file(join(dir, "package.json")).text();
       expect(text.startsWith('{\n\t"name"')).toBe(true);
       const out = JSON.parse(text);
-      const { knip: _, ...oxc } = TOOLS;
-      expect(out.devDependencies).toEqual({ ...pkg.devDependencies, ...oxc });
+      expect(out.devDependencies).toEqual({ ...TOOLS, ...pkg.devDependencies });
       expect(out.scripts).toEqual({
         ...pkg.scripts,
-        "check:knip": "knip",
-        check: "bun fmt --check && bun run lint && bun run typecheck && bun run check:knip",
+        "check:knip": "bun --bun knip",
+        check:
+          "bun fmt --no-script --check && bun run lint && bun run typecheck && bun run check:knip",
       });
       await writeJson(join(dir, "bun.lock"), {
         workspaces: { "": { devDependencies: out.devDependencies } },
@@ -354,7 +353,11 @@ describe("init: existing project", () => {
       const notes = run.notes.join("\n");
       expect(notes).toContain("Run `bun run check` in it");
       expect(notes).toContain("uses: neoromantic/devkit/.github/workflows/ci-bun.yml@v1");
-      expect(notes).toContain("`lint` runs `eslint .`: switch it to `oxlint --deny-warnings`.");
+      expect(notes).toContain(
+        "`lint` runs `eslint .`: switch it to `bun lint --no-script --threads=4 --deny-warnings`.",
+      );
+      expect(notes).toContain("Found eslint, eslint.config.js: `bun lint` and `bun fmt` replace");
+      expect(notes).toContain("`packageManager` pins Bun 1.4.0 and `bun lint` needs 1.5.0");
       expect(notes).toContain("`test` runs `bun test` in one process: add `--parallel`");
 
       expect(
@@ -422,53 +425,48 @@ describe("planKnip", () => {
   test("appends check:knip to an existing check and leaves a check that runs knip alone", () => {
     expect(planKnip({ scripts: { check: "tsc" } }, "1.0.0").pkg.scripts).toEqual({
       check: "tsc && bun run check:knip",
-      "check:knip": "knip",
+      "check:knip": "bun --bun knip",
     });
     const done = { scripts: { check: "tsc && knip" }, devDependencies: { knip: "1.0.0" } };
     expect(planKnip(done, "2.0.0")).toEqual({ pkg: done, notes: [] });
   });
 });
 
-describe("planOxc", () => {
-  const versions = { oxlint: "1.0.0", "@interfere/landmines": "0.1.0" };
-
+describe("planLint", () => {
   test("puts the format check and lint first in an existing check", () => {
-    const plan = planOxc({ scripts: { check: "tsc && bun run check:knip" } }, versions);
+    const plan = planLint({ scripts: { check: "tsc && bun run check:knip" } }, "0.1.0");
     expect(plan.pkg.scripts?.check).toBe(
-      "bun fmt --check && bun run lint && tsc && bun run check:knip",
+      "bun fmt --no-script --check && bun run lint && tsc && bun run check:knip",
     );
     expect(plan.advice).toEqual([]);
   });
 
   test("keeps scripts that use other tools, advises a switch and leaves them out of check", () => {
-    const plan = planOxc(
+    const plan = planLint(
       { scripts: { lint: "biome check .", format: "biome format --write .", check: "tsc" } },
-      versions,
+      "0.1.0",
     );
     expect(plan.pkg.scripts).toEqual({
       lint: "biome check .",
       format: "biome format --write .",
-      check: "bun fmt --check && tsc",
+      check: "bun fmt --no-script --check && tsc",
     });
     expect(plan.advice).toEqual([
       "`format` runs `biome format --write .`: remove it, `bun fmt` formats the repo.",
-      "`lint` runs `biome check .`: switch it to `oxlint --deny-warnings`.",
+      "`lint` runs `biome check .`: switch it to `bun lint --no-script --threads=4 --deny-warnings`.",
     ]);
   });
 
   test("changes nothing once the standard is in place", () => {
     const done = {
       scripts: {
-        lint: "oxlint --deny-warnings",
-        check: "bun fmt --check && bun run lint",
+        lint: "bun lint --no-script --threads=4 --deny-warnings",
+        check: "bun fmt --no-script --check && bun run lint",
       },
-      devDependencies: { ...versions },
+      devDependencies: { [LANDMINES]: "0.1.0" },
+      packageExtensions: { [LANDMINES]: LANDMINES_EXTENSION },
     };
-    expect(planOxc(done, { oxlint: "2.0.0", "@interfere/landmines": "0.2.0" })).toEqual({
-      pkg: done,
-      notes: [],
-      advice: [],
-    });
+    expect(planLint(done, "0.2.0")).toEqual({ pkg: done, notes: [], advice: [] });
   });
 });
 
@@ -497,7 +495,7 @@ describe("pack for Bun CLIs", () => {
 });
 
 describe("Knip baseline", () => {
-  let knip = { exitCode: 0, stdout: "" };
+  let knip = { exitCode: 0 as number | null, stdout: "" };
 
   beforeAll(
     () =>

@@ -41,6 +41,8 @@ jobs:
     uses: ./.github/workflows/hygiene.yml # zizmor: ignore[self-repository] actionlint 1.7.12 rejects the $/ form
     permissions:
       contents: read
+    with:
+      toolchain: true
 
   # The pack helper on Windows, against devkit itself, after merge. The full suite runs on Linux and macOS.
   pack-windows:
@@ -58,7 +60,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
           no-cache: true
       - name: Pack and run the installed CLI
         env:
@@ -98,7 +100,7 @@ jobs:
       - if: steps.changes.outputs.skip != 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
           no-cache: true
       - name: Test
         if: steps.changes.outputs.skip != 'true'

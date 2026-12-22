@@ -1,79 +1,150 @@
 # Lint and format standard
 
 Every JavaScript and TypeScript repo that uses devkit is formatted with
-[`bun fmt`](https://bun.com/docs/format), Bun's built-in formatter, and linted with
-[oxlint](https://oxc.rs/docs/guide/usage/linter) plus the
-[landmines](https://github.com/interfere-inc/landmines) rules. Python and Go repos keep their
-own tools.
+[`bun fmt`](https://bun.com/docs/format) and linted with
+[`bun lint`](https://bun.com/docs/lint) plus the
+[landmines](https://github.com/interfere-inc/landmines) rules. Both commands are part of Bun, so
+a repo installs no formatter and no linter. Python and Go repos keep their own tools.
+
+The Bun version in `packageManager` is the formatter and linter version: an exact Bun 1.5.0 or
+later, the same one in CI and on the machines that commit.
 
 ## What runs
 
 - **`bun fmt`** with its defaults at 100 columns: double quotes, semicolons, trailing commas. It
-  formats every file type it supports: JS, TS, JSON, Markdown, YAML, TOML, CSS, HTML. The
-  formatter is part of Bun, so the Bun version in `packageManager` is the formatter version:
-  Bun 1.4.4 or later, the same one in CI and on the machines that commit.
-- **oxlint**: the `correctness` category of the `typescript`, `unicorn`, `oxc` and `import`
-  plugins, as errors, plus a few bug-finding rules oxlint files elsewhere: `eqeqeq` (`== null`
-  allowed), `no-fallthrough`, `array-callback-return`, `no-self-compare`, `no-case-declarations`,
-  `no-prototype-builtins`, `no-constructor-return` and `typescript/ban-ts-comment`.
-  `no-unused-vars` allows names that start with `_` and keys left out by object rest
-  destructuring.
+  formats every file type it supports: JS, TS, JSON, Markdown, YAML, TOML, CSS, HTML.
+- **`bun lint`**: the `correctness` category as errors, plus a few bug-finding rules filed
+  elsewhere: `eqeqeq` (`== null` allowed), `no-fallthrough`, `array-callback-return`,
+  `no-self-compare`, `no-case-declarations`, `no-prototype-builtins`, `no-constructor-return` and
+  `@typescript-eslint/ban-ts-comment`. `no-unused-vars` allows names that start with `_` and keys
+  left out by object rest destructuring. The category includes Bun's own `bun:test` rules, such as
+  `bun:test/valid-expect`, which finds an async assertion without `await`.
 - **landmines**: the full `recommended` set as errors: the `landmines-testing` rules,
   `landmines-style/no-comments`, `landmines-structure/*` and
   `landmines-types/no-explicit-return-types`. `landmines-structure/package-exports` needs
   explicit `exports` entrypoints: a wildcard that maps `./*` to source files fails (see the
-  [code patterns standard](code-patterns.md#workspaces)).
+  [code patterns standard](code-patterns.md#workspaces)). `bun lint` runs these plugins itself;
+  they need no Node.
 - **bun:test gaps**: two built-in rules cover what landmines misses in Bun tests:
   `no-restricted-properties` bans `mock.module`, and `no-restricted-imports` bans
   `setDefaultTimeout` from `bun:test`. The other Bun shapes landmines doesn't see are in the
   [testing standard](testing.md#doubles).
 
-Warnings fail too (`oxlint --deny-warnings`), so the output is either empty or a list of
-things to fix.
+The commands always carry the same flags:
 
-The landmines rules run as oxlint JS plugins and need Node 22.18 or later on `PATH`. When there
-is no `node` at all, `bun run` stands in for it. `ci-bun` installs Node 24 on runners with
-an older one.
+```sh
+bun fmt --no-script --check
+bun lint --no-script --threads=4 --deny-warnings
+```
+
+- `--no-script` runs the built-in command. Without it, `bun lint` runs the package script named
+  `lint`, and a `lint` script that calls `bun lint` calls itself.
+- `--threads=4` caps the memory. By default the linter takes every core, and each thread loads the
+  plugins again.
+- `--deny-warnings` fails on warnings too, stale disable comments included, so the output is
+  either empty or a list of things to fix.
+
+`typeAware = false` in `[lint]` leaves out the `correctness` rules that need type information.
 
 ## React
 
-React repos also extend the managed `.oxlintrc.devkit.react.jsonc`:
-`"extends": ["./.oxlintrc.devkit.jsonc", "./.oxlintrc.devkit.react.jsonc"]`. It adds the
-`correctness` rules of the `react` and `jsx-a11y` plugins, which include the hook rules
-`eslint-plugin-react-hooks` recommends (`exhaustive-deps`, `set-state-in-effect`, `purity`,
-`refs`, `immutability`), and turns on `rules-of-hooks`, which oxlint files under pedantic.
-`jsx-a11y/control-has-associated-label` and `prefer-tag-over-role` stay off, as in jsx-a11y's own
-recommended set. Framework rules such as oxlint's `nextjs` plugin stay in the repo's
-`.oxlintrc.json`: they flag plain `<img>` and `<a>` in any React code.
+There is no separate React config. `bun lint` turns on the React, hooks, `jsx-a11y` and Next.js
+rules in a package whose own `package.json` lists `react` or `next`. A shared UI package without
+`next` in its `package.json` gets no Next.js rules; name the ones you want in an override for its
+folder.
 
-oxlint's `jest` and `vitest` plugins skip test files that import from `bun:test`.
+`jsx-a11y/control-has-associated-label` and `prefer-tag-over-role` stay off, as in jsx-a11y's own
+recommended set. In an async server component `react-hooks/purity` reports `Date.now()` too, where
+it is safe: disable it on that line with the reason.
 
 ## Where it runs
 
 - `bun fmt` formats the repo in place. There is no `format` script.
-- `bun run check` runs `bun fmt --check` and `bun run lint` (`oxlint --deny-warnings`) first,
-  then the type check and Knip. `ci-bun` runs `check`.
+- `bun run check` runs `bun fmt --no-script --check` and `bun run lint` first, then the type check
+  and Knip. `ci-bun` runs `check`.
 - Pre-commit: the shared lefthook config checks staged files with `bun fmt`, from the folder
-  whose `bunfig.toml` has a `[fmt]` section, and with oxlint, from the folder that holds
-  `.oxlintrc.devkit.jsonc`. In a repo without them it does nothing. It skips paths listed in
-  `.devkit-exclude`.
-- In a repo with several workspaces, lint and format run once from the root, where the configs
+  whose `bunfig.toml` has a `[fmt]` section, and with `bun lint`, from the folder whose
+  `bunfig.toml` has the devkit block. In a repo without them it does nothing. It skips paths
+  listed in `.devkit-exclude`.
+- In a repo with several workspaces, lint and format run once from the root, where the settings
   live.
 
 ## Where the config lives
 
-| File                           | Owner                                                                                   |
-| ------------------------------ | --------------------------------------------------------------------------------------- |
-| `bunfig.toml`                  | The repo: the `[fmt]` section holds the shared `printWidth = 100`.                      |
-| `.oxlintrc.devkit.jsonc`       | devkit (managed): the shared oxlint config.                                             |
-| `.oxlintrc.devkit.react.jsonc` | devkit (managed), React repos only: the shared React rules.                             |
-| `.oxlintrc.json`               | The repo: `extends` the shared config and holds this repo's exceptions.                 |
-| `.prettierignore`              | The repo, if needed: paths `bun fmt` leaves alone: byte-exact fixtures, vendored files. |
+Everything is in `bunfig.toml`. Bun has no `extends`, so devkit keeps the shared part as a marked
+block in the file, and the repo owns everything around it:
 
-`devkit init` sets all of this up in a Bun repo: the pinned `oxlint` and `@interfere/landmines`
-devDependencies, the `lint` script, `check` running `bun fmt --check` and lint, `[fmt]` in
-`bunfig.toml` and `.oxlintrc.json`. Then run `bun fmt` once, commit the result on its own, and
-fix what `bun run lint` reports.
+```toml
+[fmt]
+printWidth = 100
+
+[lint]
+typeAware = false
+ignorePatterns = ["dist/**"]
+
+# devkit:lint v1 (managed by devkit): …
+# …the shared plugins, categories and rules; `sync` replaces this part
+# /devkit:lint
+
+[[lint.overrides]]
+files = ["src/client/mtproto.test.ts"]
+rules = { no-restricted-properties = "off" }
+```
+
+| Part of `bunfig.toml`              | Owner                                                         |
+| ---------------------------------- | ------------------------------------------------------------- |
+| `[fmt]`                            | The repo: the shared `printWidth = 100`.                      |
+| `[lint]`, above the block          | The repo: `typeAware = false` and its `ignorePatterns`.       |
+| `# devkit:lint` … `# /devkit:lint` | devkit (managed): the shared plugins, categories and rules.   |
+| `[[lint.overrides]]`, below it     | The repo: its exceptions. `files = ["**"]` is the whole repo. |
+| Everything else, such as `[test]`  | The repo.                                                     |
+
+`.prettierignore` is the repo's too, if it needs one: paths `bun fmt` leaves alone, such as
+byte-exact fixtures and vendored files.
+
+`bun fmt` and `bun lint` read the nearest `bunfig.toml` from the current folder up, even past the
+root of the repo. A `bunfig.toml` without the section passes the search on to its parent, so
+every folder whose scripts run these commands has its own `[fmt]` and `[lint]`.
+
+`devkit init` sets all of this up in a Bun repo: `@interfere/landmines` pinned, the `lint`
+script, `check` running the format check and lint, and `bunfig.toml`. Then run `bun fmt` once,
+commit the result on its own, and fix what `bun run lint` reports.
+
+### Why `packageExtensions`
+
+landmines declares oxlint as a peer dependency, and `bun install` installs peers. `bun lint` runs
+the plugins without it, and with `oxlint` in the root `package.json` it switches to oxlint's
+smaller rule set. The root `package.json` therefore marks the peer as optional:
+
+```json
+{
+  "packageExtensions": {
+    "@interfere/landmines": { "peerDependenciesMeta": { "oxlint": { "optional": true } } }
+  }
+}
+```
+
+Knip doesn't read the plugin list in `bunfig.toml`, so `knip.json` names `@interfere/landmines` in
+`ignoreDependencies`.
+
+## The toolchain check
+
+`devkit toolchain` keeps a repo from drifting back. In CI it is `toolchain: true` on the `hygiene`
+job; locally run `bunx github:neoromantic/devkit#v1 toolchain`. It reads the tracked files, except
+the paths in `.devkit-exclude`, and fails on:
+
+- ESLint, Prettier, Biome, dprint, oxlint or oxfmt in `package.json` or as a config file, and
+  oxlint or oxfmt installed through another package in `bun.lock`;
+- one of them called from a package script, a `.sh` file, a workflow step or a lefthook config, or
+  used as an action;
+- `bun lint` or `bun fmt` without `--no-script`, and `bun lint` without `--threads=`;
+- `packageManager`, `.bun-version` or `bun-version` that is not an exact version from 1.5.0;
+- `oven-sh/setup-bun` that is not pinned by commit SHA, or has no Bun version to read;
+- a package whose scripts run `bun lint` or `bun fmt` with no `[lint]` or `[fmt]` in the
+  `bunfig.toml` beside it, or `bun lint` without the devkit block there.
+
+`.prettierignore` stays allowed: `bun fmt` reads it. Commands typed inside a TypeScript or Python
+script are out of its reach.
 
 ## Markdown
 
@@ -92,45 +163,38 @@ a protocol client that the HTTP mocking library can't serve.
 
 1. Use the narrowest form. The `no-fixed-sleep`, `strict-msw` and `no-flake-masking` rules take
    a per-file allowlist with an exact count. A count that is too high is an error too, so the
-   list only shrinks:
+   list only shrinks. It applies to the whole repo, so it goes in an override for `**`:
 
-   ```json
-   {
-     "$schema": "./node_modules/oxlint/configuration_schema.json",
-     "extends": ["./.oxlintrc.devkit.jsonc"],
-     "rules": {
-       "landmines-testing/no-fixed-sleep": [
-         "error",
-         { "allow": { "src/daemon/reconnect.test.ts": 1 } }
-       ]
-     }
-   }
+   ```toml
+   [[lint.overrides]]
+   files = ["**"]
+
+   [lint.overrides.rules]
+   "landmines-testing/no-fixed-sleep" = ["error", { allow = { "src/daemon/reconnect.test.ts" = 1 } }]
    ```
 
-   Other rules get an `overrides` entry for the files in question, not a repo-wide switch:
+   Other rules get an override for the files in question, not a repo-wide switch:
 
-   ```json
-   {
-     "overrides": [
-       {
-         "files": ["src/client/mtproto.test.ts"],
-         "rules": { "no-restricted-properties": "off" }
-       }
-     ]
-   }
+   ```toml
+   [[lint.overrides]]
+   files = ["src/client/mtproto.test.ts"]
+   rules = { no-restricted-properties = "off" }
    ```
 
-   oxlint replaces a rule's options instead of merging them. A repo that sets its own
+   An override replaces a rule's options instead of merging them. A repo that sets its own
    `no-restricted-properties` or `no-restricted-imports` repeats devkit's entries.
 
-2. A published library sets `publicApi` on `landmines-style/no-comments` to its entrypoints,
-   so TSDoc on its public API stays:
-   `"landmines-style/no-comments": ["error", { "publicApi": ["/src/index\\.ts$"] }]`.
+2. A published library sets `publicApi` on `landmines-style/no-comments` to its entrypoints, in
+   an override for `**`, so TSDoc on its public API stays:
+   `"landmines-style/no-comments" = ["error", { publicApi = ['/src/index\.ts$'] }]`.
 3. List every exception in the pull request that adds it: rule, file, count and why.
 
 ## Comments
 
-The `no-comments` rule keeps functional directives (`oxlint-disable`, `@ts-expect-error`,
-`/* @__PURE__ */`), licence headers, single-line `// WARNING:` comments for real recurring
-footguns, and TSDoc on exported public API. Rationale goes in the pull request, the commit
-message or the docs. Files synced from devkit carry their mark as a `// WARNING:` line.
+The `no-comments` rule keeps functional directives (`eslint-disable`, `oxlint-disable`,
+`@ts-expect-error`, `/* @__PURE__ */`), licence headers, single-line `// WARNING:` comments for
+real recurring footguns, and TSDoc on exported public API. Rationale goes in the pull request, the
+commit message or the docs. Files synced from devkit carry their mark as a `// WARNING:` line.
+
+`bun lint` reads both `eslint-disable` and `oxlint-disable` comments. Use the rule name it prints:
+`@next/next/no-img-element`, not oxlint's `next/no-img-element`.

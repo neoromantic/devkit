@@ -1,11 +1,15 @@
 #!/usr/bin/env bun
-const COMMANDS: Record<string, () => Promise<{ main: (argv: string[]) => Promise<number> }>> = {
+const COMMANDS: Record<
+  string,
+  () => Promise<{ main: (argv: string[]) => number | Promise<number> }>
+> = {
   init: () => import("./init"),
   "privacy-scan": () => import("./privacy-scan"),
   sync: () => import("./sync"),
   "repo-settings": () => import("./repo-settings"),
   status: () => import("./status"),
   "pack-smoke": () => import("./pack-smoke"),
+  toolchain: () => import("./toolchain"),
 };
 
 const [command, ...rest] = process.argv.slice(2);

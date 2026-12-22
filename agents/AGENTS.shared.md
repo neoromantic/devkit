@@ -47,7 +47,7 @@ Use the project section's native commands for checks, offline tests and builds:
 - No new warnings, no commented-out code, no stray debug output.
 - JS and TS follow the [lint and format standard](https://github.com/neoromantic/devkit/blob/main/docs/standards/lint-format.md):
   no prose comments (rationale goes in the PR), tests beside their code, no mocks of the code
-  under test, no fixed sleeps or retries. Fix the code; exceptions go in `.oxlintrc.json`.
+  under test, no fixed sleeps or retries. Fix the code; exceptions go in `bunfig.toml`.
 - A test names the behaviour it protects and fails on a believable bug. Strengthen the test that
   owns a contract instead of adding another; delete tests that repeat one or restate the code.
   Tests run in parallel workers, each with its own temp dir, port, database and environment
@@ -74,7 +74,7 @@ Use the project section's native commands for checks, offline tests and builds:
 - `AGENTS.md` is the canonical instruction file. `CLAUDE.md` contains only `@AGENTS.md`.
 - Files marked "managed by devkit" (this block, `SECURITY.md`, `CONTRIBUTING.md`, the PR
   template, `.gitleaks.toml`, `.github/zizmor.yml`, `renovate.json`, `lefthook.yml`, the
-  CI stub, the `.oxlintrc.devkit*.jsonc` configs and the usage telemetry
+  CI stub, the `devkit:lint` block in `bunfig.toml` and the usage telemetry
   clients) are synced from devkit. Change them there, not here.
 
 <!-- /devkit:agents -->

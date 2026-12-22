@@ -3,8 +3,8 @@
 # Runs the script contract from package.json, skipping scripts that don't exist:
 #   check (or lint + typecheck) -> build -> pack (when pack: true) -> test -> test:e2e (when e2e: true)
 #
-# A repo on the shared lint and format standard runs `bun fmt` and oxlint inside `check`
-# (docs/standards/lint-format.md); this workflow only makes sure Node is new enough for oxlint.
+# A repo on the shared lint and format standard runs `bun fmt` and `bun lint` inside `check`
+# (docs/standards/lint-format.md).
 #
 # pack: true checks the release artifact without publishing it: `bun pm pack`, install the tarball
 # in a clean temp project outside the checkout (fresh HOME, allowlisted environment, no job
@@ -107,33 +107,18 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
-      # A repo that pins Node (.node-version or .nvmrc) gets exactly that Node. Otherwise the
-      # landmines rules of the shared lint standard, oxlint JS plugins, need Node 22.18 or later:
-      # a repo on the standard (.oxlintrc.devkit.jsonc) gets Node 24 when the runner has none or
-      # an older one; other repos skip this.
+      # A repo that pins Node (.node-version or .nvmrc) gets exactly that Node.
       - name: Resolve Node
         id: node
         run: |
-          setup=false file=""
+          file=""
           if [ -f .node-version ]; then file=.node-version; elif [ -f .nvmrc ]; then file=.nvmrc; fi
-          if [ -n "$file" ]; then
-            setup=true
-            echo "Node from $file"
-          elif [ -f .oxlintrc.devkit.jsonc ]; then
-            version="$(node -p process.versions.node 2>/dev/null || echo 0.0.0)"
-            IFS=. read -r major minor _ <<< "$version"
-            if [ "$major" -lt 22 ] || { [ "$major" -eq 22 ] && [ "$minor" -lt 18 ]; }; then
-              setup=true
-            fi
-            echo "Node $version on the runner; setup: $setup"
-          fi
-          { echo "setup=$setup"; echo "file=$file"; } >> "$GITHUB_OUTPUT"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.node.outputs.setup == 'true'
+        if: steps.node.outputs.file != ''
         with:
-          node-version: ${{ steps.node.outputs.file == '' && '24' || '' }}
-          node-version-file: ${{ steps.node.outputs.file != '' && format('{0}/{1}', inputs.working-directory, steps.node.outputs.file) || '' }}
+          node-version-file: ${{ format('{0}/{1}', inputs.working-directory, steps.node.outputs.file) }}
           package-manager-cache: false
 
       - name: Check

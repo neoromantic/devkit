@@ -30,7 +30,7 @@ const GOOS = ["linux", "darwin", "windows"];
 
 describe.skipIf(!go)("telemetry.go with the Go toolchain", () => {
   let dir = "";
-  const results = new Map<string, { code: number; output: string }>();
+  const results = new Map<string, { code: number | null; output: string }>();
 
   function run(cmd: string[], env: Record<string, string> = {}) {
     const p = Bun.spawnSync(cmd, {

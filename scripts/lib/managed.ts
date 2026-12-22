@@ -1,7 +1,11 @@
 import type { Repo } from "./repos";
 
 export const MANAGED_MARK = "managed by devkit";
-export const LINT_CONFIG = ".oxlintrc.devkit.jsonc";
+export const LINT_TEMPLATE = "lint.toml";
+export const LINT_BEGIN = /^# devkit:lint v\d+ .*$/m;
+export const LINT_END = "# /devkit:lint";
+/** `bun lint` and native `[lint]` settings need this Bun. */
+export const MIN_BUN = "1.5.0";
 export const AGENTS_BEGIN = /<!-- devkit:agents v\d+ -->/;
 export const AGENTS_END = "<!-- /devkit:agents -->";
 
@@ -64,6 +68,28 @@ export function applyAgentsBlock(existing: string | null, block: string, repoNam
     return `${head}\n\n${body}\n\n${rest}`;
   }
   return `${body}\n\n${existing.replace(/^\n+/, "")}`;
+}
+
+/**
+ * Put the shared `[fmt]` and lint settings into a bunfig.toml.
+ *  - existing lint block (any version) -> replaced in place;
+ *  - no `[lint]` -> a `[lint]` table for the repo's own settings, then the block, at the end;
+ *  - no `[fmt]` -> the shared `[fmt]` at the end, after the repo's own tables.
+ * Returns null when the repo has its own `[lint]` without the block.
+ */
+export function applyBunfig(existing: string | null, block: string) {
+  const body = block.trim();
+  const text = existing ?? "";
+  const own = Bun.TOML.parse(text) as { fmt?: unknown; lint?: unknown };
+  const parts = [text.trim()];
+  if (own.fmt === undefined) parts.push("[fmt]\nprintWidth = 100");
+  const begin = LINT_BEGIN.exec(text);
+  const end = text.indexOf(LINT_END);
+  if (begin && end > begin.index) {
+    parts[0] = (text.slice(0, begin.index) + body + text.slice(end + LINT_END.length)).trim();
+  } else if (own.lint === undefined) parts.push(`[lint]\ntypeAware = false\n\n${body}`);
+  else return null;
+  return `${parts.filter(Boolean).join("\n\n")}\n`;
 }
 
 export type FileAction = "ok" | "create" | "update" | "adopt" | "skip";

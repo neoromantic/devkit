@@ -118,7 +118,7 @@ describe("pack-smoke helper", () => {
   });
 
   describe("dogfoods devkit itself", () => {
-    let r = { code: 0, out: "", err: "" };
+    let r = { code: 0 as number | null, out: "", err: "" };
     beforeAll(() => {
       const p = Bun.spawnSync([process.execPath, SCRIPT, ROOT], {
         env: {
