@@ -22,7 +22,7 @@ correctness = "error"
 
 [lint.rules]
 eqeqeq = ["error", "always", { null = "ignore" }]
-no-fallthrough = "error"
+no-fallthrough = ["error", { commentPattern = "(?i:falls?\\s?through)" }]
 array-callback-return = "error"
 no-self-compare = "error"
 no-case-declarations = "error"
@@ -43,9 +43,18 @@ no-restricted-imports = [
   ] },
 ]
 no-empty = ["error", { allowEmptyCatch = true }]
+no-constant-binary-expression = [
+  "error",
+  { allowLiteralToggle = false, checkRelationalComparisons = true },
+]
+no-empty-pattern = ["error", { allowObjectPatternsAsParameters = false }]
+no-irregular-whitespace = ["error", { skipComments = false }]
+no-loss-of-precision = ["error", { ignoreDecimals = false }]
+no-unused-expressions = ["error", { allowShortCircuit = false, allowTernary = false }]
 "@typescript-eslint/ban-ts-comment" = "error"
 "promise/no-callback-in-promise" = "off"
 "react/rules-of-hooks" = "error"
+"react/jsx-key" = ["error", { checkArraysOutsideJSX = true }]
 "react/jsx-no-comment-textnodes" = "error"
 "jsx-a11y/control-has-associated-label" = "off"
 "jsx-a11y/prefer-tag-over-role" = "off"

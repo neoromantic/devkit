@@ -8,6 +8,8 @@ const SHA = "0c5077e51419868618aeaa5fe8019c62421857d6";
 
 const LINT = "bun lint --no-script --threads=4";
 
+const BLOCK = "[lint]\n# devkit:lint v1 (managed by devkit)\n# /devkit:lint\n";
+
 function check(files: Record<string, string>) {
   return checkToolchain(Object.keys(files), (path) => files[path] ?? null);
 }
@@ -19,7 +21,7 @@ function manifest(pkg: Record<string, unknown>) {
 function scripts(run: string) {
   return check({
     "package.json": manifest({ scripts: { x: run } }),
-    "bunfig.toml": "[fmt]\n[lint]\n",
+    "bunfig.toml": `[fmt]\n${BLOCK}`,
   });
 }
 
@@ -36,6 +38,7 @@ describe("commands", () => {
     "bun lint --threads 2 --no-script src",
     "bun fmt --no-script --check && bun run lint && tsc --noEmit",
     "bun run lint",
+    "bun --filter web lint",
     "echo use oxlint or bun lint",
     "true # oxlint .",
     "bun test eslint",
@@ -49,11 +52,15 @@ describe("commands", () => {
     ["CI=1 npx prettier@3 --write .", "runs prettier"],
     ["bun run --silent biome check", "runs biome"],
     ["bun --bun oxlint", "runs oxlint"],
+    ["bun run --cwd . oxlint --threads=2 a.ts", "runs oxlint"],
+    ["bun --cwd app x eslint", "runs eslint"],
+    ["pnpm --filter web exec prettier .", "runs prettier"],
     ["./node_modules/.bin/oxfmt .", "runs oxfmt"],
     ["git ls-files | xargs -0 dprint check", "runs dprint"],
     ["bun lint --threads=4", "bun lint without --no-script"],
     ["bun fmt --check", "bun fmt without --no-script"],
     ["bun lint --no-script", "bun lint without --threads="],
+    ["bun --cwd app lint --no-script", "bun lint without --threads="],
     ["if ! bun lint --no-script; then exit 1; fi", "bun lint without --threads="],
   ])("rejects %s", (command, message) => {
     const found = scripts(command);
@@ -116,14 +123,17 @@ describe("packages and configs", () => {
   test("wants the settings beside the package that runs the command", () => {
     const files = {
       "package.json": manifest({}),
-      "bunfig.toml": "[lint]\n",
+      "bunfig.toml": BLOCK,
       "app/package.json": JSON.stringify({ scripts: { lint: LINT } }),
     };
     expect(check(files)[0]).toContain(
       "app/package.json: scripts run bun lint, but the bunfig.toml",
     );
     expect(check({ ...files, "app/bunfig.toml": "[test]\n" })).toHaveLength(1);
-    expect(check({ ...files, "app/bunfig.toml": "[lint]\n" })).toEqual([]);
+    expect(check({ ...files, "app/bunfig.toml": "[lint]\n" })).toEqual([
+      "app/package.json: scripts run bun lint, but the bunfig.toml beside it has no devkit:lint block",
+    ]);
+    expect(check({ ...files, "app/bunfig.toml": BLOCK })).toEqual([]);
   });
 });
 
@@ -140,7 +150,7 @@ describe("Bun version", () => {
   test("wants a pin where scripts run bun lint, and an exact .bun-version", () => {
     const found = check({
       "plugin/package.json": JSON.stringify({ scripts: { lint: LINT } }),
-      "plugin/bunfig.toml": "[lint]\n",
+      "plugin/bunfig.toml": BLOCK,
       ".bun-version": "1.5\n",
     });
     expect(found).toEqual([

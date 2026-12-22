@@ -141,7 +141,7 @@ the paths in `.devkit-exclude`, and fails on:
 - `packageManager`, `.bun-version` or `bun-version` that is not an exact version from 1.5.0;
 - `oven-sh/setup-bun` that is not pinned by commit SHA, or has no Bun version to read;
 - a package whose scripts run `bun lint` or `bun fmt` with no `[lint]` or `[fmt]` in the
-  `bunfig.toml` beside it.
+  `bunfig.toml` beside it, or `bun lint` without the devkit block there.
 
 `.prettierignore` stays allowed: `bun fmt` reads it. Commands typed inside a TypeScript or Python
 script are out of its reach.

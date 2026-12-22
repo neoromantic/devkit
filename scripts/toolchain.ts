@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { excludePathspecs } from "./lib/exclude";
-import { MIN_BUN } from "./lib/managed";
+import { LINT_BEGIN, MIN_BUN } from "./lib/managed";
 
 const RETIRED_PACKAGE =
   /^(oxlint|oxfmt|eslint|prettier|dprint)(-.+)?$|^@(biomejs|eslint|typescript-eslint|prettier)\/|^typescript-eslint$|^@[^/]+\/(eslint|prettier)-(config|plugin)/;
@@ -22,14 +22,15 @@ const DEPENDENCY_FIELDS = [
 const SHELL_PREFIX =
   /^(?:(?:\w+=(?:"[^"]*"|'[^']*'|\S*)|(?:env|exec|command|time|nice|sudo|xargs)(?:\s+-\S+)*|timeout\s+\S+|if|then|elif|else|do|while|until|!|\{)\s+)+/;
 
-const RUNNER =
-  /^(?:\S*\/)?(?:bunx|npx|pnpx|yarn(?:\s+dlx)?|(?:npm|pnpm)\s+(?:exec|dlx)|bun(?:\s+--\S+)*\s+(?:run|x)|bun)(?:\s+--?\S*)*\s+/;
+const FLAGS = String.raw`(?:\s+-\S*(?:\s+[^\s-]\S*)?)*`;
 
-const RETIRED_COMMAND = /^(?:\S*\/)?(oxlint|oxfmt|eslint|prettier|biome|dprint)(?:@\S+)?(?=$|\s)/;
+const RETIRED_COMMAND = new RegExp(
+  String.raw`^(?:(?:\S*\/)?(?:bunx|npx|pnpx|yarn(?:\s+dlx)?|(?:npm|pnpm)${FLAGS}\s+(?:exec|dlx)|bun(?:${FLAGS}\s+(?:run|x))?)${FLAGS}\s+)?(?:\S*\/)?(oxlint|oxfmt|eslint|prettier|biome|dprint)(?:@\S+)?(?=$|\s)`,
+);
 
 const RETIRED_ACTION = /(oxlint|oxfmt|eslint|prettier|biome|dprint)/;
 
-const BUN_COMMAND = /^(?:\S*\/)?bun(?:\s+--\S+)*\s+(lint|fmt)(?=$|\s)/;
+const BUN_COMMAND = /^(?:\S*\/)?bun(?:\s+(?:--cwd\s+\S+|-\S+))*\s+(lint|fmt)(?=$|\s)/;
 
 type Manifest = Record<string, unknown> & {
   scripts?: Record<string, string>;
@@ -71,7 +72,7 @@ export function retiredTools(pkg: Record<string, unknown>, names: string[]) {
 function checkScript(script: string) {
   const found: string[] = [];
   for (const command of commands(script)) {
-    const tool = RETIRED_COMMAND.exec(command.replace(RUNNER, ""))?.[1];
+    const tool = RETIRED_COMMAND.exec(command)?.[1];
     if (tool) found.push(`runs ${tool}: use bun lint and bun fmt`);
   }
   for (const { name, command } of bunCommands(script)) {
@@ -108,7 +109,7 @@ function checkYaml(node: unknown, rootPinned: boolean) {
   return found;
 }
 
-function checkManifest(pkg: Manifest, bunfig: string | null, rootPinned: boolean) {
+function checkManifest(pkg: Manifest, bunfig: string, rootPinned: boolean) {
   const found = retiredTools(pkg, []).map((name) => `${name} is retired: remove it`);
   const pin = pkg.packageManager;
   if (pin !== undefined && !(pin.startsWith("bun@") && isPinned(pin.slice("bun@".length))))
@@ -120,12 +121,14 @@ function checkManifest(pkg: Manifest, bunfig: string | null, rootPinned: boolean
   const used = new Set(scripts.flatMap(([, script]) => bunCommands(script).map((c) => c.name)));
   if (used.size && pin === undefined && !rootPinned)
     found.push("scripts run bun lint or bun fmt, but no packageManager pins Bun");
-  const settings = Bun.TOML.parse(bunfig ?? "") as Record<string, unknown>;
+  const settings = Bun.TOML.parse(bunfig) as Record<string, unknown>;
   for (const table of used) {
     if (settings[table] === undefined)
       found.push(
         `scripts run bun ${table}, but the bunfig.toml beside it has no [${table}]: Bun would take a parent folder's settings`,
       );
+    else if (table === "lint" && !LINT_BEGIN.test(bunfig))
+      found.push("scripts run bun lint, but the bunfig.toml beside it has no devkit:lint block");
   }
   return found;
 }
@@ -144,7 +147,7 @@ function checkFile(path: string, read: (path: string) => string | null, rootPinn
   if (name === "package.json")
     return checkManifest(
       JSON.parse(text) as Manifest,
-      read(join(dirname(path), "bunfig.toml")),
+      read(join(dirname(path), "bunfig.toml")) ?? "",
       rootPinned,
     );
   if (name === "bun.lock") return checkLock(text);
