@@ -49,7 +49,7 @@ Use the project section's native commands for checks, offline tests and builds:
 - No new warnings, no commented-out code, no stray debug output.
 - JS and TS follow the [lint and format standard](https://github.com/neoromantic/devkit/blob/main/docs/standards/lint-format.md):
   no prose comments (rationale goes in the PR), tests beside their code, no mocks of the code
-  under test, no fixed sleeps or retries. Fix the code; exceptions go in `.oxlintrc.json`.
+  under test, no fixed sleeps or retries. Fix the code; exceptions go in `bunfig.toml`.
 - A test names the behaviour it protects and fails on a believable bug. Strengthen the test that
   owns a contract instead of adding another; delete tests that repeat one or restate the code.
   Tests run in parallel workers, each with its own temp dir, port, database and environment
@@ -76,7 +76,7 @@ Use the project section's native commands for checks, offline tests and builds:
 - `AGENTS.md` is the canonical instruction file. `CLAUDE.md` contains only `@AGENTS.md`.
 - Files marked "managed by devkit" (this block, `SECURITY.md`, `CONTRIBUTING.md`, the PR
   template, `.gitleaks.toml`, `.github/zizmor.yml`, `renovate.json`, `lefthook.yml`, the
-  CI stub, the `.oxlintrc.devkit*.jsonc` configs and the usage telemetry
+  CI stub, the `devkit:lint` block in `bunfig.toml` and the usage telemetry
   clients) are synced from devkit. Change them there, not here.
 
 <!-- /devkit:agents -->
@@ -84,12 +84,12 @@ Use the project section's native commands for checks, offline tests and builds:
 ## Project
 
 devkit holds the shared CI workflows, hooks, templates, agent rules and the lint and format
-standard (`bun fmt`, oxlint, landmines) for the repos in `repos.yml`. It is infrastructure: no
+standard (`bun fmt`, `bun lint`, landmines) for the repos in `repos.yml`. It is infrastructure: no
 release announcements.
 
 ### Commands
 
-- `bun fmt` formats. `bun run check` runs `bun fmt --check`, oxlint,
+- `bun fmt` formats. `bun run check` runs `bun fmt --check`, `bun lint`,
   `tsc --noEmit` and Knip; `bun run test` runs `bun test --parallel`, offline.
   `bun run test:integration` checks the Go telemetry client with the Go toolchain; CI runs it in
   its own job when the client changes.
@@ -107,8 +107,8 @@ release announcements.
 - Templates, `repos.yml` and tests are public. Build privacy-scan test fixtures at runtime so
   the repo itself scans clean.
 - Every template carries the `managed by devkit vN` mark, and devkit's own managed files
-  (`SECURITY.md`, `.gitleaks.toml`, `.github/zizmor.yml`, `renovate.json`,
-  `.oxlintrc.devkit.jsonc`) equal the rendered templates. Tests check both.
+  (`SECURITY.md`, `.gitleaks.toml`, `.github/zizmor.yml`, `renovate.json`, the lint block of
+  `bunfig.toml`) equal the rendered templates. Tests check both.
 - Rendered templates and the AGENTS block must pass `bun fmt --check`, so a consumer's format
   check stays clean after `sync`. In TypeScript templates the mark is a `// WARNING:` line,
   the one comment form the lint keeps.

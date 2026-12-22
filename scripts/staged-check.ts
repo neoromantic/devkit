@@ -2,9 +2,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { excludePathspecs } from "./lib/exclude.ts";
-import { isManaged, LINT_CONFIG } from "./lib/managed.ts";
+import { LINT_BEGIN, MIN_BUN } from "./lib/managed.ts";
 
-const FMT_MIN_BUN = "1.4.4";
 const LINTABLE = /\.[cm]?[jt]sx?$/;
 
 function git(cwd: string, args: string[]) {
@@ -14,17 +13,17 @@ function git(cwd: string, args: string[]) {
   return proc.stdout.toString();
 }
 
-function formats(dir: string) {
+function bunfig(dir: string) {
   const path = join(dir, "bunfig.toml");
-  return (
-    existsSync(path) &&
-    (Bun.TOML.parse(readFileSync(path, "utf8")) as { fmt?: unknown }).fmt !== undefined
-  );
+  return existsSync(path) ? readFileSync(path, "utf8") : "";
+}
+
+function formats(dir: string) {
+  return (Bun.TOML.parse(bunfig(dir)) as { fmt?: unknown }).fmt !== undefined;
 }
 
 function lints(dir: string) {
-  const path = join(dir, LINT_CONFIG);
-  return existsSync(path) && isManaged(readFileSync(path, "utf8"));
+  return LINT_BEGIN.test(bunfig(dir));
 }
 
 function owners(root: string, files: string[], adopted: (dir: string) => boolean) {
@@ -47,35 +46,33 @@ function run(dir: string, command: string[]) {
   return proc.exitCode === 0;
 }
 
+const STAGED_FLAGS = ["--no-script", "--no-error-on-unmatched-pattern"];
+
 function format(dir: string, files: string[]) {
-  if (!Bun.semver.satisfies(Bun.version, `>=${FMT_MIN_BUN}`)) {
-    console.error(
-      `bun fmt needs Bun ${FMT_MIN_BUN} or later and this is ${Bun.version}: run bun upgrade.`,
-    );
-    return false;
-  }
-  return run(dir, [
-    "fmt",
-    "--no-script",
-    "--check",
-    "--ignore-unknown",
-    "--no-error-on-unmatched-pattern",
-    ...files,
-  ]);
+  return run(dir, ["fmt", ...STAGED_FLAGS, "--check", "--ignore-unknown", ...files]);
 }
 
 function lint(dir: string, files: string[]) {
-  if (!existsSync(join(dir, "node_modules", "oxlint", "package.json"))) {
-    console.error(`oxlint is not installed in ${dir}: run bun install there. Skipped.`);
+  if (!existsSync(join(dir, "node_modules", "@interfere", "landmines", "package.json"))) {
+    console.error(
+      `@interfere/landmines is not installed in ${dir}: run bun install there. Skipped.`,
+    );
     return true;
   }
-  return run(dir, ["x", "oxlint", "--deny-warnings", ...files]);
+  return run(dir, [
+    "lint",
+    ...STAGED_FLAGS,
+    "--threads=4",
+    "--deny-warnings",
+    "--no-warn-ignored",
+    ...files,
+  ]);
 }
 
 export function main(argv: string[], cwd = process.cwd()) {
   if (argv.includes("--help") || argv.includes("-h")) {
     console.log(
-      "usage: oxc-staged   check staged files with bun fmt and oxlint where the repo uses the shared standard",
+      "usage: staged-check   check staged files with bun fmt and bun lint where the repo uses the shared standard",
     );
     return 0;
   }
@@ -92,10 +89,22 @@ export function main(argv: string[], cwd = process.cwd()) {
   ])
     .split("\0")
     .filter(Boolean);
+  const toFormat = owners(root, staged, formats);
+  const toLint = owners(
+    root,
+    staged.filter((file) => LINTABLE.test(file)),
+    lints,
+  );
+  if (!toFormat.size && !toLint.size) return 0;
+  if (!Bun.semver.satisfies(Bun.version, `>=${MIN_BUN}`)) {
+    console.error(
+      `bun fmt and bun lint need Bun ${MIN_BUN} or later and this is ${Bun.version}: run bun upgrade.`,
+    );
+    return 1;
+  }
   let ok = true;
-  for (const [dir, files] of owners(root, staged, formats)) ok = format(dir, files) && ok;
-  const scripts = staged.filter((file) => LINTABLE.test(file));
-  for (const [dir, files] of owners(root, scripts, lints)) ok = lint(dir, files) && ok;
+  for (const [dir, files] of toFormat) ok = format(dir, files) && ok;
+  for (const [dir, files] of toLint) ok = lint(dir, files) && ok;
   return ok ? 0 : 1;
 }
 

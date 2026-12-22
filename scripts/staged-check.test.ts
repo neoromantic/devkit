@@ -2,8 +2,8 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { FMT_CONFIG, INIT_FILES, KNIP_CONFIG, OXLINT_CONFIG } from "./init";
-import { applyAgentsBlock, render, templateVars } from "./lib/managed";
+import { INIT_FILES, KNIP_CONFIG } from "./init";
+import { applyAgentsBlock, applyBunfig, LINT_TEMPLATE, render, templateVars } from "./lib/managed";
 import {
   AGENTS_BLOCK_PATH,
   loadReposFile,
@@ -12,11 +12,11 @@ import {
   type Repo,
   TEMPLATES_DIR,
 } from "./lib/repos";
-import { main as oxcStaged } from "./oxc-staged";
+import { main as stagedCheck } from "./staged-check";
 import { withPack } from "./sync";
 
 async function withDir<T>(fn: (dir: string) => Promise<T>) {
-  const dir = await mkdtemp(join(tmpdir(), "devkit-oxc-test-"));
+  const dir = await mkdtemp(join(tmpdir(), "devkit-staged-test-"));
   try {
     return await fn(dir);
   } finally {
@@ -41,8 +41,10 @@ async function template(name: string) {
   return render(await Bun.file(join(TEMPLATES_DIR, name)).text(), templateVars(repo));
 }
 
+const BUNFIG = applyBunfig(null, await template(LINT_TEMPLATE)) as string;
+
 async function fmtCheck(dir: string) {
-  await Bun.write(join(dir, "bunfig.toml"), FMT_CONFIG);
+  await Bun.write(join(dir, "bunfig.toml"), BUNFIG);
   const proc = Bun.spawnSync([process.execPath, "fmt", "--no-script", "--check", "."], {
     cwd: dir,
     stdout: "pipe",
@@ -58,7 +60,6 @@ describe("managed files come out formatted", () => {
         ...resolveRepos(await loadReposFile()).flatMap((r) => Object.values(r.files)),
         ...Object.values(INIT_FILES).flatMap((files) => Object.values(files)),
         "lefthook.private.yml",
-        ".oxlintrc.devkit.react.jsonc",
       ]);
       for (const name of names) {
         await mkdir(dirname(join(dir, name)), { recursive: true });
@@ -66,7 +67,6 @@ describe("managed files come out formatted", () => {
       }
       await Bun.write(join(dir, "ci.pack.yml"), withPack(await template("ci.bun.yml")));
       await Bun.write(join(dir, "knip.json"), KNIP_CONFIG);
-      await Bun.write(join(dir, ".oxlintrc.json"), OXLINT_CONFIG);
       const result = await fmtCheck(dir);
       expect(result.out).not.toContain("Format issues");
       expect(result.code).toBe(0);
@@ -90,29 +90,22 @@ describe("managed files come out formatted", () => {
     }));
 });
 
-describe("the shared oxlint config", () => {
+describe("the shared lint block", () => {
   test("enables every rule and plugin of landmines recommended as an error", async () => {
-    const shared = Bun.JSONC.parse(
-      await Bun.file(join(TEMPLATES_DIR, ".oxlintrc.devkit.jsonc")).text(),
-    ) as {
-      jsPlugins: unknown[];
-      rules: Record<string, string>;
-      plugins: string[];
+    const { lint } = Bun.TOML.parse(BUNFIG) as {
+      lint: { plugins: unknown[]; rules: Record<string, unknown> };
     };
     const recommended = (await Bun.file(
       join(ROOT, "node_modules", "@interfere", "landmines", "configs", "recommended.json"),
     ).json()) as { jsPlugins: unknown[]; rules: Record<string, string> };
-    expect(shared.jsPlugins).toEqual(recommended.jsPlugins);
-    for (const rule of Object.keys(recommended.rules)) expect(shared.rules[rule]).toBe("error");
-    expect(shared.plugins).toEqual(["typescript", "unicorn", "oxc", "import"]);
+    expect(lint.plugins).toEqual(recommended.jsPlugins);
+    for (const rule of Object.keys(recommended.rules)) expect(lint.rules[rule]).toBe("error");
   });
 });
 
-describe("oxc-staged", () => {
+describe("staged-check", () => {
   async function project(dir: string) {
-    await Bun.write(join(dir, "bunfig.toml"), FMT_CONFIG);
-    await Bun.write(join(dir, ".oxlintrc.devkit.jsonc"), await template(".oxlintrc.devkit.jsonc"));
-    await Bun.write(join(dir, ".oxlintrc.json"), OXLINT_CONFIG);
+    await Bun.write(join(dir, "bunfig.toml"), BUNFIG);
     await Bun.write(join(dir, "package.json"), '{\n  "name": "demo",\n  "type": "module"\n}\n');
     await symlink(join(ROOT, "node_modules"), join(dir, "node_modules"));
     await Bun.write(join(dir, ".gitignore"), "node_modules\n");
@@ -125,7 +118,7 @@ describe("oxc-staged", () => {
       git(dir, "init", "--quiet");
       await Bun.write(join(dir, "a.ts"), "const  x=1\n// prose\n");
       git(dir, "add", ".");
-      return [oxcStaged([], dir)];
+      return [stagedCheck([], dir)];
     });
 
     codes.root = await withDir(async (dir) => {
@@ -133,15 +126,15 @@ describe("oxc-staged", () => {
       await project(dir);
       await Bun.write(join(dir, "a.ts"), "export const x = 1;\n");
       git(dir, "add", ".");
-      const clean = oxcStaged([], dir);
+      const clean = stagedCheck([], dir);
 
       await Bun.write(join(dir, "a.ts"), "export const  x=1\n");
       git(dir, "add", "a.ts");
-      const unformatted = oxcStaged([], dir);
+      const unformatted = stagedCheck([], dir);
 
       await Bun.write(join(dir, "a.ts"), "// prose\nexport const x = 1;\n");
       git(dir, "add", "a.ts");
-      return [clean, unformatted, oxcStaged([], dir)];
+      return [clean, unformatted, stagedCheck([], dir)];
     });
 
     codes.subdirectory = await withDir(async (dir) => {
@@ -154,10 +147,10 @@ describe("oxc-staged", () => {
         "export function f(): number {\n  return 1;\n}\n",
       );
       git(dir, "add", ".");
-      const returnType = oxcStaged([], dir);
+      const returnType = stagedCheck([], dir);
       await Bun.write(join(dir, "plugin", "a.ts"), "export function f() {\n  return 1;\n}\n");
       git(dir, "add", ".");
-      return [returnType, oxcStaged([], dir)];
+      return [returnType, stagedCheck([], dir)];
     });
   }, 60_000);
 
@@ -165,7 +158,7 @@ describe("oxc-staged", () => {
     expect(codes.unadopted).toEqual([0]);
   });
 
-  test("checks staged files with bun fmt and with oxlint, landmines included", () => {
+  test("checks staged files with bun fmt and bun lint, landmines included", () => {
     expect(codes.root).toEqual([0, 1, 1]);
   });
 

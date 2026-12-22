@@ -5,7 +5,9 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import {
   applyAgentsBlock,
+  applyBunfig,
   type FileAction,
+  LINT_TEMPLATE,
   planFile,
   render,
   templateVars,
@@ -67,6 +69,9 @@ export function withPack(ci: string) {
 const SYMLINK_NOTE =
   "is a symlink; devkit never writes through one. Replace it with a regular file by hand";
 
+const OWN_LINT_NOTE =
+  "has its own [lint] without the devkit:lint block; paste templates/lint.toml below it by hand";
+
 async function writeFile(path: string, content: string) {
   await Bun.$`mkdir -p ${dirname(path)}`.quiet();
   await Bun.write(path, content);
@@ -88,8 +93,19 @@ export async function syncCheckout(
       continue;
     }
     const rendered = render(await Bun.file(join(TEMPLATES_DIR, template)).text(), vars);
-    const desired = template === "ci.bun.yml" && pack ? withPack(rendered) : rendered;
     const existing = await readOrNull(join(dir, target));
+    if (template === LINT_TEMPLATE) {
+      const bunfig = applyBunfig(existing, rendered);
+      if (bunfig === null) {
+        changes.push({ path: target, action: "warn", note: OWN_LINT_NOTE });
+        continue;
+      }
+      const action = existing === bunfig ? "ok" : existing === null ? "create" : "update";
+      if (action !== "ok") await write(join(dir, target), bunfig);
+      changes.push({ path: target, action, note: "[fmt] and the devkit:lint block" });
+      continue;
+    }
+    const desired = template === "ci.bun.yml" && pack ? withPack(rendered) : rendered;
     const action = planFile(existing, desired, opts.adopt);
     if (WRITE_ACTIONS.has(action)) await write(join(dir, target), desired);
     changes.push({

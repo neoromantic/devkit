@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyAgentsBlock, isManaged, planFile, render } from "./managed";
+import { applyAgentsBlock, applyBunfig, isManaged, planFile, render } from "./managed";
 
 const BLOCK = "<!-- devkit:agents v1 -->\n## Shared rules\n- one\n<!-- /devkit:agents -->\n";
 
@@ -34,6 +34,33 @@ describe("applyAgentsBlock", () => {
 
   test("inserts at the top when there is no heading", () => {
     expect(applyAgentsBlock("rules\n", BLOCK, "demo")).toBe(`${BLOCK.trim()}\n\nrules\n`);
+  });
+});
+
+describe("applyBunfig", () => {
+  const block = (rule: string) =>
+    `# devkit:lint v1 (managed by devkit): edit there\n[lint.rules]\n${rule} = "error"\n# /devkit:lint`;
+  const shared = `[fmt]\nprintWidth = 100\n\n[lint]\ntypeAware = false\n\n${block("eqeqeq")}\n`;
+
+  test("creates a bunfig.toml and is a no-op on the result", () => {
+    expect(applyBunfig(null, `${block("eqeqeq")}\n`)).toBe(shared);
+    expect(applyBunfig(shared, block("eqeqeq"))).toBe(shared);
+  });
+
+  test("keeps the repo's own tables and adds what is missing after them", () => {
+    expect(applyBunfig('[test]\npreload = ["./setup.ts"]\n', block("eqeqeq"))).toBe(
+      `[test]\npreload = ["./setup.ts"]\n\n${shared}`,
+    );
+  });
+
+  test("replaces an older block and keeps the settings above and the overrides below", () => {
+    const own = (rule: string) =>
+      `[fmt]\nprintWidth = 80\n\n[lint]\nignorePatterns = ["dist/**"]\n\n${block(rule)}\n\n[[lint.overrides]]\nfiles = ["a.ts"]\nrules = { eqeqeq = "off" }\n`;
+    expect(applyBunfig(own("no-eval"), block("eqeqeq"))).toBe(own("eqeqeq"));
+  });
+
+  test("gives up on a [lint] of the repo's own", () => {
+    expect(applyBunfig("[fmt]\n[lint]\n", block("eqeqeq"))).toBeNull();
   });
 });
 

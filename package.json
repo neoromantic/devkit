@@ -1,6 +1,6 @@
 {
   "name": "@goodit/devkit",
-  "version": "1.14.1",
+  "version": "1.15.0",
   "description": "Shared CI workflows, git hooks, templates and agent rules for neoromantic's open-source repos",
   "homepage": "https://github.com/neoromantic/devkit#readme",
   "bugs": "https://github.com/neoromantic/devkit/issues",
@@ -24,9 +24,9 @@
   ],
   "type": "module",
   "scripts": {
-    "check": "bun fmt --check && bun run lint && tsc --noEmit && bun run check:knip",
-    "check:knip": "knip",
-    "lint": "oxlint --deny-warnings",
+    "check": "bun fmt --no-script --check && bun run lint && tsc --noEmit && bun run check:knip",
+    "check:knip": "bun --bun knip",
+    "lint": "bun lint --no-script --threads=4 --deny-warnings",
     "test": "bun test --parallel --path-ignore-patterns='**/*.integration.test.ts'",
     "test:integration": "bun test .integration.test.ts",
     "privacy-scan": "bun scripts/privacy-scan.ts",
@@ -37,10 +37,18 @@
   },
   "devDependencies": {
     "@interfere/landmines": "0.1.0",
-    "@types/bun": "1.4.3",
+    "@types/bun": "1.5.0",
     "knip": "6.45.1",
-    "oxlint": "1.94.0",
     "typescript": "7.0.2"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0",
+  "packageExtensions": {
+    "@interfere/landmines": {
+      "peerDependenciesMeta": {
+        "oxlint": {
+          "optional": true
+        }
+      }
+    }
+  }
 }

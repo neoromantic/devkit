@@ -72,7 +72,7 @@ Use the first of these that works:
    does not intercept `fetch` under Bun 1.4.
 4. A fake, only at a true external boundary with no offline server and no HTTP seam: a binary
    protocol client, a native module the runtime can't load, a framework compile-time
-   transform. List it in `.oxlintrc.json` and in the pull request that adds it.
+   transform. List it in `bunfig.toml` and in the pull request that adds it.
 
 A fake follows only the provider's documented contract (statuses, headers, limits), is
 deterministic for its inputs and clock, gets its behaviour when it is built, and is passed in
