@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkToolchain, main, retiredTools } from "./toolchain";
@@ -182,7 +182,7 @@ describe("Bun version", () => {
 });
 
 describe("main", () => {
-  test("checks tracked files outside .devkit-exclude", async () => {
+  test("checks tracked files outside .devkit-exclude, skipping links to folders", async () => {
     const dir = await mkdtemp(join(tmpdir(), "devkit-toolchain-test-"));
     try {
       const git = (...args: string[]) =>
@@ -191,6 +191,7 @@ describe("main", () => {
       await Bun.write(join(dir, ".devkit-exclude"), "private\n");
       await Bun.write(join(dir, "private", ".eslintrc.json"), "{}\n");
       await Bun.write(join(dir, "package.json"), manifest({}));
+      await symlink("private", join(dir, "skills"));
       git("add", ".");
       await Bun.write(join(dir, ".prettierrc"), "{}\n");
       const untracked = main([], dir);

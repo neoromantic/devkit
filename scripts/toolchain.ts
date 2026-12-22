@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { excludePathspecs } from "./lib/exclude";
 import { MIN_BUN } from "./lib/managed";
@@ -189,7 +189,7 @@ export function main(argv: string[], cwd = process.cwd()) {
   };
   const paths = git(root, ["ls-files", "-z", "--", ".", ...excludePathspecs(root)])
     .split("\0")
-    .filter((path) => path && existsSync(join(root, path)));
+    .filter((path) => path && statSync(join(root, path), { throwIfNoEntry: false })?.isFile());
   const problems = checkToolchain(paths, read);
   for (const problem of problems) console.log(problem);
   if (!problems.length) console.log(`toolchain: ${paths.length} files, no problems`);
