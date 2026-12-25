@@ -34,9 +34,8 @@ The tool lives in its own folder, outside the repo's install, check and CI:
    Then `bun install --cwd tools/coherence --omit=optional --ignore-scripts` writes
    `tools/coherence/bun.lock`; commit both files. The mirror reading parses with the
    TypeScript 5 compiler API, which TypeScript 7 doesn't have, so the folder pins its own
-   `typescript`. A repo whose root installs `typescript` 5.x can leave it out. With
-   `--omit=optional` the folder holds three packages, about 44 MB; Coherence's optional
-   language servers (about 100 MB) are not needed for this reading.
+   `typescript`. With `--omit=optional` the folder holds three packages, about 44 MB;
+   Coherence's optional language servers (about 100 MB) are not needed for this reading.
 
 2. `/.coherence/` in `.gitignore`. The CLI writes `.coherence/` in the folder it runs in on every
    run, hooks or not. A repo that doesn't ignore `node_modules/` everywhere also adds
