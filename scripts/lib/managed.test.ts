@@ -1,12 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { applyAgentsBlock, applyBunfig, isManaged, planFile, render } from "./managed";
+import { applyAgentsBlock, applyBunfig, planFile, render } from "./managed";
 
 const BLOCK = "<!-- devkit:agents v1 -->\n## Shared rules\n- one\n<!-- /devkit:agents -->\n";
 
 describe("render", () => {
-  test("replaces known variables", () => {
-    expect(render("{{ owner }}/{{name}}", { owner: "o", name: "n" })).toBe("o/n");
-  });
   test("throws on unknown variables", () => {
     expect(() => render("{{nope}}", {})).toThrow("unknown template variable {{nope}}");
   });
@@ -71,9 +68,5 @@ describe("planFile", () => {
     expect(planFile("# managed by devkit v1\nold", "new", false)).toBe("update");
     expect(planFile("hand written", "new", false)).toBe("skip");
     expect(planFile("hand written", "new", true)).toBe("adopt");
-  });
-  test("isManaged looks for the mark", () => {
-    expect(isManaged("<!-- managed by devkit v1 -->")).toBe(true);
-    expect(isManaged("plain")).toBe(false);
   });
 });

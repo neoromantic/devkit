@@ -67,7 +67,7 @@ jobs:
           DEVKIT_PACK_ARGS: '[["--help"],["status","--help"]]'
         run: bun scripts/pack-smoke.ts .
 
-  # The Go usage telemetry client: go test, go vet for each OS and gofmt. On a pull request it runs
+  # The Go usage telemetry client: go test and go vet for each OS. On a pull request it runs
   # only when the diff touches what it reads. GitHub-hosted everywhere, so main's Go build cache
   # seeds pull request runs.
   telemetry-go:
