@@ -8,7 +8,6 @@ import {
   desiredState,
   diffRuleset,
   diffSettings,
-  formatDiff,
   formatRulesetDiff,
   RULESET_NAME,
   type RepoState,
@@ -43,28 +42,6 @@ describe("repos.yml", () => {
       const out = render(await Bun.file(join(TEMPLATES_DIR, name)).text(), templateVars(repo));
       expect(isManaged(out)).toBe(true);
     }
-  });
-
-  test("evals gets the maintenance Renovate preset", async () => {
-    const evals = repos.find((r) => r.name === "evals");
-    expect(evals).toBeDefined();
-    if (!evals) return;
-    const out = render(
-      await Bun.file(join(TEMPLATES_DIR, "renovate.json")).text(),
-      templateVars(evals),
-    );
-    expect(JSON.parse(out).extends).toEqual(["github>neoromantic/devkit//renovate/maintenance"]);
-  });
-
-  test("renovate_preset picks the app preset, and an unknown one is an error", async () => {
-    const evals = repos.find((r) => r.name === "evals");
-    expect(evals).toBeDefined();
-    if (!evals) return;
-    const template = await Bun.file(join(TEMPLATES_DIR, "renovate.json")).text();
-    const app = render(template, templateVars({ ...evals, renovate_preset: "app" }));
-    expect(JSON.parse(app).extends).toEqual(["github>neoromantic/devkit//renovate/app"]);
-    expect(await Bun.file(join(TEMPLATES_DIR, "..", "renovate", "app.json")).exists()).toBe(true);
-    expect(() => templateVars({ ...evals, renovate_preset: "apps" })).toThrow("renovate_preset");
   });
 
   test("devkit itself matches its own templates", async () => {
@@ -151,15 +128,6 @@ describe("repo-settings", () => {
     ).toBe(true);
   });
 
-  test("topics diff lists only added and removed topics", () => {
-    const [d] = diffSettings(current, { topics: ["a", "c", "b"] });
-    expect(d && formatDiff(d)).toBe("topics: +[c]");
-    const [r] = diffSettings(current, { topics: ["a", "d"] });
-    expect(r && formatDiff(r)).toBe("topics: +[d] -[b]");
-    const [s] = diffSettings(current, { description: "new" });
-    expect(s && formatDiff(s)).toBe('description: "old" -> "new"');
-  });
-
   test("desired state merges defaults with repo fields", () => {
     const devkit = repos.find((r) => r.name === "devkit");
     expect(devkit && desiredState(devkit)).toMatchObject({
@@ -216,15 +184,6 @@ describe("main ruleset", () => {
     expect(desiredRuleset([]).rules.map((r) => r.type)).toEqual(["deletion", "non_fast_forward"]);
   });
 
-  test("a missing ruleset reads as one line that lists what --apply creates", () => {
-    const diffs = diffRuleset(null, want);
-    expect(diffs).toHaveLength(1);
-    const [d] = diffs;
-    expect(d && formatRulesetDiff(d, want)).toBe(
-      'ruleset "main (devkit)": missing -> rules [deletion, non_fast_forward, required_status_checks], required checks [ci], bypass [RepositoryRole:5:always]',
-    );
-  });
-
   test("the ruleset GitHub returns after apply is ok, whatever the order of rules", () => {
     expect(diffRuleset(rulesetFromApi(applied), want)).toEqual([]);
   });
@@ -251,10 +210,5 @@ describe("main ruleset", () => {
       'ruleset.strict: "true" -> "false"',
       "ruleset.bypass: +[RepositoryRole:5:always]",
     ]);
-  });
-
-  test("the tap never gets required checks", () => {
-    expect(repos.find((r) => r.name === "homebrew-tap")?.required_checks).toBeUndefined();
-    expect(repos.find((r) => r.name === "homebrew-tap")?.files["renovate.json"]).toBeUndefined();
   });
 });

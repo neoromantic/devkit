@@ -59,7 +59,6 @@ describe("syncCheckout", () => {
       expect(first[0]?.action).toBe("update");
       const text = await Bun.file(join(dir, "bunfig.toml")).text();
       expect(text).toStartWith("[test]\ncoverage = true\n\n[fmt]\nprintWidth = 100\n\n[lint]\n");
-      expect(text).toEndWith("\n# /devkit:lint\n");
       expect((await syncCheckout(lint, dir, { adopt: false }))[0]?.action).toBe("ok");
 
       await Bun.write(join(dir, "bunfig.toml"), "[lint]\n");

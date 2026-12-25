@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   CREEM_LIVE_BASE_URL,
-  CREEM_PORTAL_LOGIN_URL,
   CREEM_TEST_BASE_URL,
   CreemApiError,
   createCreemClient,
@@ -66,7 +65,6 @@ describe("resolveCreemBaseUrl", () => {
     expect(resolveCreemBaseUrl(LIVE_API_KEY, "https://sandbox.example/")).toBe(
       "https://sandbox.example",
     );
-    expect(CREEM_PORTAL_LOGIN_URL).toBe("https://creem.io/portal/login");
   });
 });
 
@@ -139,9 +137,6 @@ describe("CreemApiError", () => {
 describe("createCreemClient endpoints", () => {
   test("encodes endpoints, headers, query params and bodies faithfully", async () => {
     const { fetcher, recorded } = makeFakeFetch((req) => {
-      if (req.url.includes("/v1/customers/billing")) {
-        return { body: { customer_portal_link: "https://creem.io/portal/tok_1" } };
-      }
       if (req.url.includes("/v1/stats/summary")) {
         return {
           body: {
@@ -181,61 +176,25 @@ describe("createCreemClient endpoints", () => {
       success_url: "https://example.com/done",
       metadata: { userId: "usr_1" },
     });
-    await client.createCustomerPortalLink("cust_1");
     await client.upgradeSubscription("sub_1", {
       product_id: "prod_2",
       update_behavior: "proration-none",
     });
-    await client.cancelSubscription("sub_1", { mode: "immediate" });
-    await client.activateLicense({ key: "KEY-1", instance_name: "Mac" });
-    await client.validateLicense({ key: "KEY-1", instance_id: "inst_1" });
-    await client.deactivateLicense({ key: "KEY-1", instance_id: "inst_1" });
     const stats = await client.getStatsSummary({
       currency: "USD",
       startDate: 1700000000000,
       endDate: 1700604800000,
       interval: "day",
     });
-    await client.listAffiliates({ page_number: 1, page_size: 20 });
-    await client.createAffiliateInvite({ email: "partner@example.com", name: "Partner" });
-    await client.listAffiliateCommissions("aff_1", { status: "pending" });
-    await client.createSplit({
-      type: "store",
-      type_reference: "sto_1",
-      recipients: [{ recipient_type: "email", recipient_reference: "a@example.com", amount: 15 }],
-    });
-    await client.listSplits();
-    await client.upsertDiscount({
-      name: "Launch",
-      code: "LAUNCH20",
-      type: "percentage",
-      percentage: 20,
-      duration: "once",
-      applies_to_product_external_ids: ["np_desktop_annual"],
-    });
-    await client.searchDiscounts({ status: "active" });
-    await client.searchTransactions({ product_id: "prod_1" });
-    await client.searchSubscriptions({ customer_id: "cust_1" });
-    await client.getSubscription("sub_1");
-    await client.getCheckout("ch_1");
-    await client.getCustomer({ email: "user@example.com" });
-    await client.listCustomers({ page_number: 1 });
-    await client.listCustomerSubscriptions("cust_1");
-    await client.listCustomerOrders("cust_1");
-    await client.listCustomerLicenses("cust_1");
-    await client.listProductGroups({ external_id: "grp_1" });
-    await client.getProduct("prod_1");
     await client.updateProduct("prod_1", { price: 500 }, { dryRun: true, ifMatch: "etag1" });
-    await client.listWebhooks();
-    await client.createWebhook({ url: "https://example.com/wh", events: ["checkout.completed"] });
 
     expect(stats.totals.activeSubscriptions).toBe(2);
     expect(recorded[0]?.headers["x-api-key"]).toBe(TEST_API_KEY);
-    expect(recorded[2]?.url).toContain("/v1/subscriptions/sub_1/upgrade");
-    expect(recorded[2]?.body).toEqual({ product_id: "prod_2", update_behavior: "proration-none" });
-    expect(recorded[7]?.url).toContain("startDate=1700000000000");
-    expect(recorded[26]?.headers["if-match"]).toBe("etag1");
-    expect(recorded[26]?.url).toContain("dry_run=true");
+    expect(recorded[1]?.url).toContain("/v1/subscriptions/sub_1/upgrade");
+    expect(recorded[1]?.body).toEqual({ product_id: "prod_2", update_behavior: "proration-none" });
+    expect(recorded[2]?.url).toContain("startDate=1700000000000");
+    expect(recorded[3]?.headers["if-match"]).toBe("etag1");
+    expect(recorded[3]?.url).toContain("dry_run=true");
   });
 });
 

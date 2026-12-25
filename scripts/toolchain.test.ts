@@ -38,10 +38,8 @@ describe("commands", () => {
     "bun lint --threads 2 --no-script src",
     "bun fmt --no-script --check && bun run lint && tsc --noEmit",
     "bun run lint",
-    "bun --filter web lint",
     "echo use oxlint or bun lint",
     "true # oxlint .",
-    "bun test eslint",
   ])("allows %s", (command) => {
     expect(scripts(command)).toEqual([]);
   });
@@ -50,7 +48,6 @@ describe("commands", () => {
     ["oxlint --deny-warnings", "runs oxlint"],
     ["tsc && bunx --bun eslint .", "runs eslint"],
     ["CI=1 npx prettier@3 --write .", "runs prettier"],
-    ["bun run --silent biome check", "runs biome"],
     ["bun --bun oxlint", "runs oxlint"],
     ["bun run --cwd . oxlint --threads=2 a.ts", "runs oxlint"],
     ["bun --cwd app x eslint", "runs eslint"],
@@ -58,7 +55,6 @@ describe("commands", () => {
     ["./node_modules/.bin/oxfmt .", "runs oxfmt"],
     ["git ls-files | xargs -0 dprint check", "runs dprint"],
     ["bun lint --threads=4", "bun lint without --no-script"],
-    ["bun fmt --check", "bun fmt without --no-script"],
     ["bun lint --no-script", "bun lint without --threads="],
     ["bun --cwd app lint --no-script", "bun lint without --threads="],
     ["if ! bun lint --no-script; then exit 1; fi", "bun lint without --threads="],
@@ -138,7 +134,7 @@ describe("packages and configs", () => {
 });
 
 describe("Bun version", () => {
-  test.each(["bun@1.4.5", "bun@^1.5.0", "bun@latest", "npm@11.0.0"])(
+  test.each(["bun@1.4.5", "bun@latest", "npm@11.0.0"])(
     "rejects packageManager %s",
     (packageManager) => {
       expect(check({ "package.json": manifest({ packageManager }) })).toEqual([

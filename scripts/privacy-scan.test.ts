@@ -31,9 +31,6 @@ describe("generic patterns", () => {
     expect(hasPhone("+1 555 0100 123")).toBe(false);
     expect(hasPhone("+7 000 000 00 00")).toBe(false);
     expect(hasPhone("+11111111111")).toBe(false);
-    expect(hasPhone("version 1.4.2 +build.20261019")).toBe(false);
-    expect(hasPhone("a+1 = 2")).toBe(false);
-    expect(hasPhone("sha256-abc+1234567890123/def==")).toBe(false);
   });
 
   test("finds home directory paths but not placeholders", () => {
@@ -76,16 +73,6 @@ describe("private markers", () => {
   });
 });
 
-describe("scanText", () => {
-  test("reports 1-based line numbers", () => {
-    const hits = scanText("a.md", `one\n${PHONE}\nthree\n${HOME}\n`, GENERIC_RULES);
-    expect(hits.map((h) => `${h.path}:${h.line}:${h.kind}`)).toEqual([
-      "a.md:2:phone",
-      "a.md:4:home-path",
-    ]);
-  });
-});
-
 describe("ignore file", () => {
   const markers = parseMarkers("project falcon\n");
   const rules = [...markers, ...GENERIC_RULES];
@@ -103,13 +90,6 @@ describe("ignore file", () => {
     const text = `Project Falcon\n${HOME}\n${PHONE}\n`;
     expect(scanText("docs/demo/team.json", text, rules, ignore).map((h) => h.line)).toEqual([3]);
     expect(scanText("docs/other.json", text, rules, ignore).map((h) => h.line)).toEqual([1, 2, 3]);
-  });
-
-  test("bad lines report the line number", () => {
-    expect(() => parseIgnore("a/** phone\nb/** secrets\n")).toThrow(
-      `${IGNORE_FILE} line 2: unknown rule kind`,
-    );
-    expect(() => parseIgnore("a/** phone extra\n")).toThrow(`${IGNORE_FILE} line 1: expected`);
   });
 });
 

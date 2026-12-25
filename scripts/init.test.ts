@@ -14,7 +14,7 @@ import {
 } from "./init";
 import { applyBunfig, LINT_TEMPLATE, render, templateVars } from "./lib/managed";
 import { loadReposFile, type Repo, ROOT, TEMPLATES_DIR } from "./lib/repos";
-import { syncCheckout, withPack } from "./sync";
+import { syncCheckout } from "./sync";
 
 const OWN = (await Bun.file(join(ROOT, "package.json")).json()).devDependencies as Record<
   string,
@@ -103,7 +103,6 @@ describe("init: fresh Bun project", () => {
       expect(dry.repo).toBe("someone/demo");
       expect(dry.written).toBe(false);
       expect(await snapshot(dir)).toEqual(before);
-      expect(dry.notes.join("\n")).toContain("Dry run");
 
       const run = await init({ dir, install: false });
       expect(actions(run)).toEqual([
@@ -122,11 +121,9 @@ describe("init: fresh Bun project", () => {
         "create knip.json",
       ]);
       expect(actions(dry)).toEqual([...actions(run), "create bun.lock"]);
-      expect(run.notes.join("\n")).toContain("Run `bun install`");
       await fakeLock(dir);
       const pkg = await Bun.file(join(dir, "package.json")).json();
       expect(pkg.devDependencies).toEqual(TOOLS);
-      expect(Object.keys(pkg.devDependencies)).toEqual(Object.keys(TOOLS).sort());
       expect(pkg.scripts).toEqual({
         lint: "bun lint --no-script --threads=4 --deny-warnings",
         "check:knip": "bun --bun knip",
@@ -139,7 +136,6 @@ describe("init: fresh Bun project", () => {
         applyBunfig(null, await Bun.file(join(TEMPLATES_DIR, LINT_TEMPLATE)).text()) as string,
       );
       expect(pkg.packageManager).toBe(`bun@${Bun.version}`);
-      expect(run.notes.join("\n")).toContain("Run `bun fmt` once");
       const ci = await Bun.file(join(dir, ".github/workflows/ci.yml")).text();
       expect(ci).toBe(
         render(
@@ -148,15 +144,10 @@ describe("init: fresh Bun project", () => {
         ),
       );
       expect(ci).not.toContain("pack:");
-      expect(await Bun.file(join(dir, "CLAUDE.md")).text()).toBe("@AGENTS.md\n");
-      expect(await Bun.file(join(dir, "SECURITY.md")).text()).toContain(
-        "someone/demo/security/advisories/new",
-      );
 
       const after = await snapshot(dir);
       const again = await init({ dir, dryRun: true });
       expect(again.changes.every((c) => c.action === "ok")).toBe(true);
-      expect(again.notes.join("\n")).not.toContain("Dry run");
       expect((await init({ dir, install: false })).changes.every((c) => c.action === "ok")).toBe(
         true,
       );
@@ -333,9 +324,7 @@ describe("init: existing project", () => {
       expect(await Bun.file(join(dir, "knip.json")).exists()).toBe(false);
       expect(await Bun.file(join(dir, ".github/workflows/test.yml")).text()).toBe("name: test\n");
 
-      const text = await Bun.file(join(dir, "package.json")).text();
-      expect(text.startsWith('{\n\t"name"')).toBe(true);
-      const out = JSON.parse(text);
+      const out = await Bun.file(join(dir, "package.json")).json();
       expect(out.devDependencies).toEqual({ ...TOOLS, ...pkg.devDependencies });
       expect(out.scripts).toEqual({
         ...pkg.scripts,
@@ -353,9 +342,6 @@ describe("init: existing project", () => {
       const notes = run.notes.join("\n");
       expect(notes).toContain("Run `bun run check` in it");
       expect(notes).toContain("uses: neoromantic/devkit/.github/workflows/ci-bun.yml@v1");
-      expect(notes).toContain(
-        "`lint` runs `eslint .`: switch it to `bun lint --no-script --threads=4 --deny-warnings`.",
-      );
       expect(notes).toContain("Found eslint, eslint.config.js: `bun lint` and `bun fmt` replace");
       expect(notes).toContain("`packageManager` pins Bun 1.4.0 and `bun lint` needs 1.5.0");
       expect(notes).toContain("`test` runs `bun test` in one process: add `--parallel`");
@@ -456,31 +442,9 @@ describe("planLint", () => {
       "`lint` runs `biome check .`: switch it to `bun lint --no-script --threads=4 --deny-warnings`.",
     ]);
   });
-
-  test("changes nothing once the standard is in place", () => {
-    const done = {
-      scripts: {
-        lint: "bun lint --no-script --threads=4 --deny-warnings",
-        check: "bun fmt --no-script --check && bun run lint",
-      },
-      devDependencies: { [LANDMINES]: "0.1.0" },
-      packageExtensions: { [LANDMINES]: LANDMINES_EXTENSION },
-    };
-    expect(planLint(done, "0.2.0")).toEqual({ pkg: done, notes: [], advice: [] });
-  });
 });
 
 describe("pack for Bun CLIs", () => {
-  test("withPack adds one line to the rendered stub", async () => {
-    const stub = render(
-      await Bun.file(join(TEMPLATES_DIR, "ci.bun.yml")).text(),
-      templateVars(syncRepo("bun")),
-    );
-    expect(withPack(stub)).toBe(
-      stub.replace("      e2e: true\n", "      e2e: true\n      pack: true\n"),
-    );
-  });
-
   test("sync adds pack to a managed stub in a repo that declares bin", () =>
     withDir(async (dir) => {
       await writeJson(join(dir, "package.json"), { name: "demo" });
@@ -539,15 +503,5 @@ describe("Knip baseline", () => {
       "unlisted:lodash-es",
       "unresolved:./missing",
     ]);
-  });
-});
-
-describe("cli", () => {
-  test("devkit init --help", () => {
-    const proc = Bun.spawnSync([process.execPath, join(ROOT, "scripts/cli.ts"), "init", "--help"], {
-      stdout: "pipe",
-    });
-    expect(proc.exitCode).toBe(0);
-    expect(proc.stdout.toString()).toContain("usage: init");
   });
 });

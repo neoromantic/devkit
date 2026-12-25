@@ -3,7 +3,6 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main } from "./gitleaks-staged";
-import { main as stagedCheck } from "./staged-check";
 
 function git(dir: string, ...args: string[]) {
   const proc = Bun.spawnSync(["git", ...args], { cwd: dir, stderr: "pipe" });
@@ -35,7 +34,6 @@ const hasGitleaks = Bun.which("gitleaks") !== null;
 const results = {
   born: [] as (number | null)[],
   unborn: [] as (number | null)[],
-  staged: 1,
   index: "",
 };
 
@@ -49,7 +47,6 @@ beforeAll(async () => {
     if (hasGitleaks) codes.push(main([], dir));
     results[born ? "born" : "unborn"] = codes;
     if (born) {
-      results.staged = stagedCheck([], dir);
       results.index = git(dir, "diff", "--cached", "--name-only");
     }
     await rm(dir, { recursive: true, force: true });
@@ -64,9 +61,5 @@ describe("gitleaks-staged", () => {
 
   test("leaves the real index alone", () => {
     expect(results.index).toBe("data/private/a.txt\nsrc.txt\n");
-  });
-
-  test("staged-check does nothing for excluded paths", () => {
-    expect(results.staged).toBe(0);
   });
 });

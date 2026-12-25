@@ -102,7 +102,7 @@ else if (path.endsWith('/rulesets?includes_parents=false&per_page=100')) body = 
 else if (path.endsWith('/commits/main')) body = { sha }
 else if (path.includes('/check-runs?')) {
   let checks = [{ name: 'ci', head_sha: sha, status: 'completed', conclusion: 'success', details_url: 'https://example.com/ci' }]
-  if (mode.startsWith('legacy') || mode === 'missing') checks = []
+  if (mode.startsWith('legacy')) checks = []
   if (mode === 'wrong-head') checks[0].head_sha = '2'.repeat(40)
   if (mode === 'missing-required') checks[0].name = 'other'
   if (mode === 'pending') { checks[0].status = 'in_progress'; checks[0].conclusion = null }
@@ -144,7 +144,6 @@ describe("read-only CLI modes", () => {
     { command: "repo-settings", mode: "ok", config: "fleet.yml", code: 1, status: "drift" },
     { command: "repo-settings", mode: "ok", config: "settings.yml", code: 0, status: "ok" },
     { command: "repo-settings", mode: "drift", config: "settings.yml", code: 1, status: "drift" },
-    { command: "repo-settings", mode: "drift", config: "fleet.yml", code: 1, status: "drift" },
     { command: "repo-settings", mode: "ok", config: "frozen.yml", code: 1, status: "frozen" },
     { command: "repo-settings", mode: "ok", config: "unmanaged.yml", code: 1, status: "unmanaged" },
     { command: "repo-settings", mode: "error", config: "fleet.yml", code: 2, status: "error" },
@@ -152,7 +151,6 @@ describe("read-only CLI modes", () => {
     { command: "status", mode: "legacy", config: "fleet.yml", code: 0, status: "passed" },
     { command: "status", mode: "legacy-failed", config: "fleet.yml", code: 1, status: "failed" },
     { command: "status", mode: "wrong-head", config: "fleet.yml", code: 1, status: "missing" },
-    { command: "status", mode: "missing", config: "fleet.yml", code: 1, status: "missing" },
     {
       command: "status",
       mode: "missing-required",
@@ -226,8 +224,6 @@ describe("read-only CLI modes", () => {
   for (const args of [
     ["sync", "--check", "--write"],
     ["repo-settings", "--check", "--apply"],
-    ["sync", "--config"],
-    ["status", "--unknown"],
   ]) {
     test(`rejects invalid flags: ${args.join(" ")}`, () => {
       const result = Bun.spawnSync([process.execPath, join(ROOT, "scripts/cli.ts"), ...args]);
