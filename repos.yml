@@ -165,3 +165,9 @@ repos:
     description: "BB plugin: a short spoken reaction to what you write to your agents."
     topics: [bb, bb-plugin, bun, sergeybaus-oss]
     required_checks: [ci]
+
+  bb-plugin-hands:
+    profile: bun
+    description: "BB plugin: lets agents operate desktop apps and browser windows on your machines, in the background. Needs Cua Driver."
+    topics: [bb, bb-plugin, bun, sergeybaus-oss]
+    required_checks: [ci]
