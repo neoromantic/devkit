@@ -3,6 +3,8 @@
 # format-lint.ts checks staged files with bun fmt and bun lint only in repos on the shared lint and
 # format standard (docs/standards/lint-format.md); elsewhere it does nothing. Before a push, knip.ts
 # runs the repo's own `bun run check:knip` when the root package.json has that script.
+# No repo here uses Git LFS, and its pre-push hook asks GitHub about locks over the network.
+skip_lfs: true
 pre-commit:
   parallel: true
   commands:
