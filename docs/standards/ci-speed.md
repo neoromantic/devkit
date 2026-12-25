@@ -70,12 +70,15 @@ plugin:
   runtime version and the OS. Never a cache that one job writes and another reads with different
   contents.
 - Go: for one job, setup-go's own cache is enough (`cache-dependency-path` at `go.sum`, or at
-  `go.mod` without dependencies). Several Go jobs set `cache: false` and use an `actions/cache`
-  restore and save per job, keyed `go-<job>-<os>-<go version>-<go.sum hash>-<sha>` and restored
-  by the key without the sha. It saves on pushes and on a pull request run that restored
-  nothing. `go test` reuses a result only when the files it read keep their mtime, so a step
-  after checkout sets each file's mtime to its last commit time. Build cache entries hold
-  absolute paths, so a self-hosted runner's cache can't seed GitHub-hosted runs.
+  `go.mod` without dependencies) with a step after it that touches every file in `go env GOCACHE`.
+  setup-go saves once per key, and Go deletes entries unused for five days, so an older cache
+  still reports a hit while the first `go` command empties it. Several Go jobs set `cache: false`
+  and use an `actions/cache` restore and save per job, keyed
+  `go-<job>-<os>-<go version>-<go.sum hash>-<sha>` and restored by the key without the sha. It
+  saves on pushes and on a pull request run that restored nothing. `go test` reuses a result only
+  when the files it read keep their mtime, so a step after checkout sets each file's mtime to its
+  last commit time. Build cache entries hold absolute paths, so a self-hosted runner's cache can't
+  seed GitHub-hosted runs.
 - In a workspace, the task runner caches test results by the package's inputs and those of its
   dependencies, so a change to a dependency still reruns the tests. A package whose tests read
   files outside it turns the cache off for its own tests.

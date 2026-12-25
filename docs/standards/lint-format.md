@@ -46,6 +46,24 @@ bun lint --no-script --threads=4 --deny-warnings
 
 `typeAware = false` in `[lint]` leaves out the `correctness` rules that need type information.
 
+## Type checking and compiling
+
+The type checker is the native TypeScript compiler, known as `tsgo` while it was in preview: `tsc`
+from `typescript` 7 or later, pinned to an exact version. It replaces the JavaScript compiler of
+TypeScript 5 in every repo, so there is one compiler to learn and to configure.
+
+- **Type check:** `tsc --noEmit`, in `check` or in a `typecheck` script.
+- **Bundles and binaries:** `bun build` and `bun build --compile`. Bun runs TypeScript as it is,
+  so a script or a service needs no build.
+- **Published libraries:** `tsc` with `declaration` writes the JavaScript and the `.d.ts` files.
+- `@typescript/native-preview` is not needed: TypeScript 7 is the same compiler, released.
+- TypeScript 7 loads no `@types` packages on its own. Name them in `tsconfig.json`, as in
+  `"types": ["bun"]`.
+
+TypeScript 7 has no JavaScript compiler API. A tool that imports it keeps its own `typescript`
+5.x in its own folder, as [Coherence](coherence.md) does in `tools/coherence`; the repo's `tsc`
+stays native.
+
 ## React
 
 There is no separate React config. `bun lint` turns on the React, hooks, `jsx-a11y` and Next.js
